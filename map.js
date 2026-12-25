@@ -265,6 +265,9 @@ window.FerryMap = (() => {
     }
     for (const pass of [0, 1]) for (const p of ports) if (p.in && p.lab && p.la > .02 && !!p.main === !!pass) { c.globalAlpha = p.la; c.drawImage(p.lab.cv, Math.round((p.X + p.ox - 1) * dpr) / dpr, Math.round((p.Y + p.oy - 1) * dpr) / dpr, p.lab.W, p.lab.H); }
 
+    /* where the visitor is, once they have asked for it */
+    if (st.me) { const X = sx(st.me.lng), Y = sy(my(st.me.lat)); if (inside(X, Y, 60)) { const q = move ? (T * .6) % 1 : .5, dot = (r, f, a) => { c.globalAlpha = a; c.fillStyle = f; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); }; dot(10 + q * 20, '#1673d1', (1 - q) * .35); dot(10, '#fff', 1); dot(6.500, '#1673d1', 1); } }
+
     /* clouds, only when zoomed out */
     const ca = clamp((150 - k) / 70, 0, 1) * (act ? .35 : .85);
     if (ca) for (const q of clouds) { const X = sx(116 + (q.x - 116 + (move ? T * q.v : 0)) % 13), Y = sy(q.y), w = q.s * k * 1.15; if (!inside(X, Y, w)) continue; c.globalAlpha = ca * .22; draw(c, 'shade', X + w * .1, Y + w * .37, w * .76); c.globalAlpha = ca; draw(c, 'cloud', X, Y, w); }
@@ -349,6 +352,7 @@ window.FerryMap = (() => {
     st, COL, routes, ports: P, on: h => handlers = h, start: () => requestAnimationFrame(frame), glass: setGlass, each: f => hooks.push(f),
     home: now => go(viewFor(HOME), now), zoom: f => zoomBy(f, st.pad.l + (W - st.pad.l - st.pad.r) / 2, st.pad.t + (H - st.pad.t - st.pad.b) / 2),
     fitRoutes: (ids, extra = [], maxK) => { const pts = [...extra.map(i => [P[i].x, P[i].y])]; ids.forEach(i => pts.push(...routes[i].q)); if (pts.length) go(viewFor(pts, maxK)); },
+    fitMe: ids => go(viewFor([[st.me.lng, my(st.me.lat)], ...ids.map(i => [P[i].x, P[i].y])], 700)),
     visible, view: v, km: r => G.paths[r.a + '-' + r.b][0]
   };
 })();

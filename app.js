@@ -5,7 +5,13 @@
   const T = {
     title: ['菲律宾渡轮地图', 'Philippine ferry map'], ports: ['码头', 'Ports'], plan: ['规划路线', 'Plan a trip'], cos: ['船公司', 'Companies'],
     search: ['搜码头、岛屿，比如 薄荷岛', 'Search a port or island, e.g. Bohol'], lead: [`点码头看它能去哪里。共 ${Object.keys(D.ports).length} 个码头、${D.routes.length} 条航线。`, `Tap a port to see where it goes. ${Object.keys(D.ports).length} ports, ${D.routes.length} routes.`],
-    all: ['全部', 'All'], north: ['吕宋北部', 'North Luzon'], luzon: ['吕宋中南部', 'Luzon'], chk: ['班次和船型未核实', 'Not verified'], chkn: ['这条线来自开放地图。是否还在开、用什么船、几点走都没有核实，去之前先问码头。', 'This line comes from open map data. Whether it still runs, the boat and the times are not verified. Ask at the pier first.'], idle: ['无定期客船', 'No scheduled boats'], palawan: ['巴拉望', 'Palawan'], visayas: ['米沙鄢', 'Visayas'], mindanao: ['棉兰老', 'Mindanao'],
+    all: ['全部', 'All'], near: ['离我最近', 'Near me'], hot: ['热门航线', 'Popular'],
+    hotn: [n => `游客最常走的 ${n} 条，整理了上船地点、末班、码头费和提醒。`, n => `The ${n} routes travellers use most, with where to board, last boats, fees and tips.`],
+    locwait: ['正在找你的位置…', 'Finding where you are…'], locno: ['没有拿到定位权限。在浏览器设置里允许这个网站使用位置，再点一次“离我最近”。', 'Location is blocked. Allow it for this site in your browser settings, then tap “Near me” again.'], locfail: ['暂时找不到你的位置，走到开阔处再点一次试试。', 'Could not find your position. Move somewhere open and tap again.'],
+    locok: ['按直线距离排，隔着海的也会算进来。位置只在你的设备上使用，不会上传。', 'Sorted in a straight line, so ports across the water count too. Your position stays on your device.'], locfar: [k => `你现在离菲律宾的码头还有约 ${k} 公里，先列出最近的几个。位置只在你的设备上使用，不会上传。`, k => `You are about ${k} km from the nearest port in the Philippines. Here are the closest ones. Your position stays on your device.`],
+    before: ['出发前看这里', 'Before you go'], board: [n => `${n}上船`, n => `Board at ${n}`], last: ['末班', 'Last boat'], fee: ['另付费用', 'Extra fees'], tip: ['提醒', 'Good to know'], on: ['12 月 25 日按网上公开资料整理，没有逐家打电话确认。', 'Compiled from public sources on 25 December; operators were not phoned.'],
+    share: ['分享', 'Share'], copied: ['已复制，粘贴发给朋友就行', 'Copied. Paste it to a friend'], copyno: ['复制不了，请直接复制网址栏的链接', 'Could not copy. Use the address bar link'], sharefoot: ['班次和票价以船公司为准', 'Confirm times and fares with the company'], sea: ['船票', 'ferry fares'],
+    saved: ['资料已存到这台设备，没有网络也能打开。', 'Saved on this device, so it opens without a connection.'], off: ['没有网络，正在用已存的资料', 'Offline, showing saved data'], fresh: ['有新资料', 'New data available'], reload: ['刷新', 'Refresh'], north: ['吕宋北部', 'North Luzon'], luzon: ['吕宋中南部', 'Luzon'], chk: ['班次和船型未核实', 'Not verified'], chkn: ['这条线来自开放地图。是否还在开、用什么船、几点走都没有核实，去之前先问码头。', 'This line comes from open map data. Whether it still runs, the boat and the times are not verified. Ask at the pier first.'], idle: ['无定期客船', 'No scheduled boats'], palawan: ['巴拉望', 'Palawan'], visayas: ['米沙鄢', 'Visayas'], mindanao: ['棉兰老', 'Mindanao'],
     back: ['返回', 'Back'], direct: [n => `可以直达 ${n} 个码头`, n => `Direct boats to ${n} port${n > 1 ? 's' : ''}`], links: [n => `${n} 条航线`, n => `${n} route${n > 1 ? 's' : ''}`],
     none: ['没有找到，换个关键词试试', 'Nothing found. Try another word'], filtered: ['当前船型筛选下没有航线，打开更多船型试试', 'No routes for the boat types switched on. Turn on more types'],
     fast: ['高速船', 'Fast craft'], roro: ['滚装船', 'RoRo ferry'], night: ['过夜大船', 'Overnight ship'], bangka: ['螃蟹船', 'Bangka boat'],
@@ -35,8 +41,9 @@
   const byPort = Object.fromEntries(Object.keys(D.ports).map(id => [id, []])); D.routes.forEach((r, i) => { byPort[r.a].push(i); byPort[r.b].push(i); });
   const order = Object.keys(D.ports).sort((a, b) => byPort[b].length - byPort[a].length);
 
-  const ui = { tab: 'ports', port: null, route: null, company: null, region: 'all', q: '', from: 'manila', to: 'cagban', pick: null, pq: '', trip: 0 };
+  const ui = { tab: 'ports', port: null, route: null, company: null, region: 'all', loc: '', q: '', from: 'manila', to: 'cagban', pick: null, pq: '', trip: 0 };
   const hist = [];
+  let saved = false, waiting = null, fresh = false; /* offline copy */
 
   /* trip planner: best path by time, money, or number of changes */
   const EST = { fast: 48, roro: 20, night: 26, bangka: 18 };
@@ -53,17 +60,38 @@
   const shown = i => M.visible(M.routes[i]);
   const names = r => [...new Set(r.ops.map(o => cn(o.c)))].join(L() ? ', ' : '、');
   const routeRow = (i, from) => { const full = D.routes[i], r = ui.company ? { ...full, ops: full.ops.filter(o => o.c === ui.company) } : full, to = from ? (r.a === from ? r.b : r.a) : null, b = best(r); return `<button class="row" data-route="${i}" ${to ? `data-to="${to}"` : ''}><span class="ic">${ship(opTypes(r))}</span><span><b>${to ? pn(to) : `${pn(r.a)} – ${pn(r.b)}`}</b><small>${[b ? dur(b.t) : '', names(r), r.ops.every(o => o.chk) ? t('chk') : ''].filter(Boolean).join(' · ')}</small></span><span class="r">${priceCell(r)}</span></button>`; };
-  const portRow = id => `<button class="row" data-port="${id}"><span class="num">${byPort[id].length}</span><span><b>${pn(id)}</b><small>${byPort[id].length ? '' : t('idle') + ' · '}${isle(id)}${L() ? '' : ' · ' + D.ports[id][0]}</small></span><span class="r">${ic('M9 6l6 6-6 6')}</span></button>`;
+  const portRow = (id, km) => `<button class="row" data-port="${id}"><span class="num">${byPort[id].length}</span><span><b>${pn(id)}</b><small>${byPort[id].length ? '' : t('idle') + ' · '}${isle(id)}${L() ? '' : ' · ' + D.ports[id][0]}</small></span><span class="r">${km >= 0 ? `<strong>${kmText(km)}</strong>` : ic('M9 6l6 6-6 6')}</span></button>`;
   const match = (id, q) => { q = q.trim().toLowerCase(); return !q || D.ports[id].slice(0, 4).join(' ').toLowerCase().includes(q) || id.includes(q); };
   const backBtn = () => `<button class="back-b" data-back>${ic('M15 6l-6 6 6 6')}${t('back')}</button>`;
   const searchBox = (id, val, ph) => `<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.500 16.500 21 21"/></svg><input id="${id}" value="${val.replace(/"/g, '&quot;')}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" enterkeyhint="search"></div>`;
-  const portList = () => { const l = order.filter(id => match(id, ui.q) && (ui.region === 'all' || regionOf(id) === ui.region)); return l.length ? l.map(portRow).join('') : `<p class="none">${t('none')}</p>`; };
+  const portList = () => { const l = order.filter(id => match(id, ui.q) && (['all', 'near', 'hot'].includes(ui.region) || regionOf(id) === ui.region)); return l.length ? l.map(id => portRow(id)).join('') : `<p class="none">${t('none')}</p>`; };
+
+  /* distance in a straight line, km */
+  const away = id => { const p = D.ports[id], q = Math.PI / 180, m = st.me, a = Math.sin((p[5] - m.lat) * q / 2) ** 2 + Math.cos(p[5] * q) * Math.cos(m.lat * q) * Math.sin((p[4] - m.lng) * q / 2) ** 2; return 12742 * Math.asin(Math.sqrt(a)); };
+  const nearest = n => order.filter(id => byPort[id].length).map(id => [id, away(id)]).sort((a, b) => a[1] - b[1]).slice(0, n);
+  const kmText = k => (k < 10 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')) + ' km';
+  const hot = Object.keys(D.guide).map(k => D.routes.findIndex(r => r.a + '-' + r.b === k));
+  const listView = () => {
+    if (!ui.q && ui.region === 'near') { if (ui.loc) return `<p class="none" role="status">${t(ui.loc)}</p>`; const l = nearest(12), far = l[0][1] > 300; return `<p class="lead">${far ? t('locfar', Math.round(l[0][1]).toLocaleString('en-US')) : t('locok')}</p><div class="rows">${l.map(([id, k]) => portRow(id, k)).join('')}</div>`; }
+    if (!ui.q && ui.region === 'hot') return `<p class="lead">${t('hotn', hot.length)}</p><div class="rows">${hot.filter(shown).map(i => routeRow(i)).join('') || `<p class="none">${t('filtered')}</p>`}</div>`;
+    return `<p class="lead">${t('lead')}</p><div class="rows">${portList()}</div>`;
+  };
+  const locate = () => {
+    ui.region = 'near'; ui.loc = 'locwait'; const show = () => { if (viewName() === 'ports' && ui.region === 'near') { render(false, true); if (!ui.loc) { pad(); const l = nearest(5); l[0][1] > 300 ? M.home() : M.fitMe(l.map(x => x[0])); } } };
+    const bad = e => { ui.loc = e?.code === 1 ? 'locno' : 'locfail'; show(); };
+    render(false, true);
+    if (!navigator.geolocation) return bad();
+    navigator.geolocation.getCurrentPosition(p => { st.me = { lat: p.coords.latitude, lng: p.coords.longitude }; ui.loc = ''; show(); }, bad, { timeout: 12000, maximumAge: 0 });
+  };
+  const shareBtn = () => `<button class="btn" data-share>${ic('M12 15V4M8 7.500 12 3.500l4 4M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6')}${t('share')}</button>`;
+  const guideBox = r => { const g = D.guide[r.a + '-' + r.b]; if (!g) return ''; const i = L(), row = (k, v) => v ? `<dt>${k}</dt><dd>${v[i]}</dd>` : ''; return `<section class="op guide"><h3>${t('before')}</h3><dl>${row(t('board', pn(r.a)), g.a)}${row(t('board', pn(r.b)), g.b)}${row(t('last'), g.last)}${row(t('fee'), g.fee)}${row(t('tip'), g.tip)}</dl><p class="src">${t('on')} ${srcs(g.src)}</p></section>`; };
+  const srcs = l => t('src') + l.map(s => `<a href="${D.sources[s][2]}" target="_blank" rel="noopener">${D.sources[s][L()]}</a>`).join(L() ? '; ' : '；');
 
   const V = {
-    ports: () => `${searchBox('q', ui.q, t('search'))}<div class="chips">${['all', 'north', 'luzon', 'palawan', 'visayas', 'mindanao'].map(k => `<button class="chip" data-region="${k}" aria-pressed="${ui.region === k}">${t(k)}</button>`).join('')}</div><p class="lead">${t('lead')}</p><div class="rows" id="list">${portList()}</div><p class="foot">${t('foot')}</p>`,
-    port: () => { const id = ui.port, p = D.ports[id], l = byPort[id].filter(shown).sort((a, b) => minFare(D.routes[a]) - minFare(D.routes[b]) || 0); return `${backBtn()}<h2>${pn(id)}</h2><p class="sub">${L() ? isle(id) : `${p[0]} · ${isle(id)}`}</p>${p[6] ? `<p class="note">${p[L() ? 7 : 6]}</p>` : ''}<div class="acts" ${byPort[id].length ? '' : 'hidden'}><button class="btn" data-plan="from">${t('fromhere')}</button><button class="btn" data-plan="to">${t('tohere')}</button></div>${byPort[id].length ? `<h3>${t('direct', byPort[id].length)}</h3>` : ''}<div class="rows">${l.map(i => routeRow(i, id)).join('') || (byPort[id].length ? `<p class="none">${t('filtered')}</p>` : '')}</div><p class="foot">${t('foot')}</p>`; },
+    ports: () => `${searchBox('q', ui.q, t('search'))}<div class="chips">${['all', 'near', 'hot', 'north', 'luzon', 'palawan', 'visayas', 'mindanao'].map(k => `<button class="chip" data-region="${k}" aria-pressed="${ui.region === k}">${k === 'near' ? ic('M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21zM12 7.300v4.400M9.800 9.500h4.400') : ''}${t(k)}</button>`).join('')}</div><div id="list">${listView()}</div><p class="foot">${t('foot')}${saved ? ' ' + t('saved') : ''}</p>`,
+    port: () => { const id = ui.port, p = D.ports[id], l = byPort[id].filter(shown).sort((a, b) => minFare(D.routes[a]) - minFare(D.routes[b]) || 0); return `${backBtn()}<h2>${pn(id)}</h2><p class="sub">${L() ? isle(id) : `${p[0]} · ${isle(id)}`}</p>${p[6] ? `<p class="note">${p[L() ? 7 : 6]}</p>` : ''}<div class="acts" ${byPort[id].length ? '' : 'hidden'}><button class="btn" data-plan="from">${t('fromhere')}</button><button class="btn" data-plan="to">${t('tohere')}</button>${shareBtn()}</div>${byPort[id].length ? `<h3>${t('direct', byPort[id].length)}</h3>` : ''}<div class="rows">${l.map(i => routeRow(i, id)).join('') || (byPort[id].length ? `<p class="none">${t('filtered')}</p>` : '')}</div><p class="foot">${t('foot')}</p>`; },
     route: () => {
-      const r = D.routes[ui.route]; return `${backBtn()}<h2>${pn(r.a)} – ${pn(r.b)}</h2><p class="sub">${isle(r.a)} – ${isle(r.b)} · ${t('dist', M.km(r))}</p>${r.ops.map(o => {
+      const r = D.routes[ui.route]; return `${backBtn()}<h2>${pn(r.a)} – ${pn(r.b)}</h2><p class="sub">${isle(r.a)} – ${isle(r.b)} · ${t('dist', M.km(r))}</p><div class="acts first">${shareBtn()}</div>${guideBox(r)}${r.ops.map(o => {
         const c = D.companies[o.c], sch = [o.n ? t('perday', o.n) : '', o.at || '', o[L() ? 'en' : 'zh'] || ''].filter(Boolean).join(L() ? '. ' : '；');
         return `<section class="op"><div class="top"><span class="badge" style="background:${c[1]}">${mark(o.c)}</span><span><b>${cn(o.c)}</b><small>${t(o.v)}</small></span><span class="ship">${ship(o.v)}</span></div>
         ${o.t || sch ? `<dl>${o.t ? `<dt>${t('time')}</dt><dd>${dur(o.t)}</dd>` : ''}${sch ? `<dt>${t('dep')}</dt><dd>${sch}</dd>` : ''}</dl>` : ''}
@@ -71,7 +99,7 @@
         ${o.chk ? `<p><span class="tag">${t('chk')}</span></p><p class="warn">${t('chkn')}</p>` : ''}
         ${o.old ? `<p><span class="tag">${t('old')}</span></p>` : ''}${o.nz ? `<p class="warn">${o[L() ? 'ne' : 'nz']}</p>` : ''}
         ${c[2] ? `<div class="acts"><a class="btn" href="${c[2]}" target="_blank" rel="noopener">${t('site')}${ic('M7 17 17 7M9 7h8v8')}</a></div>` : ''}
-        <p class="src">${t('src')}${o.src.map(s => `<a href="${D.sources[s][2]}" target="_blank" rel="noopener">${D.sources[s][L()]}</a>`).join(L() ? '; ' : '；')}</p></section>`;
+        <p class="src">${srcs(o.src)}</p></section>`;
       }).join('')}${r.go ? `<div class="acts"><a class="btn main" href="https://12go.asia/${L() ? 'en' : 'zh'}/travel/${r.go}" target="_blank" rel="noopener">${t('go12')}${ic('M7 17 17 7M9 7h8v8')}</a></div>` : ''}<p class="foot">${t('foot')}</p>`;
     },
     cos: () => { const n = {}, GEN = c => +(c === 'local' || c === 'tbc'); D.routes.forEach(r => new Set(r.ops.map(o => o.c)).forEach(c => n[c] = (n[c] || 0) + 1)); return `<p class="lead">${t('colead')}</p><div class="rows">${Object.keys(D.companies).sort((a, b) => GEN(a) - GEN(b) || n[b] - n[a]).map(c => `<button class="row" data-co="${c}"><span class="badge" style="background:${D.companies[c][1]}">${mark(c)}</span><span><b>${cn(c)}</b><small>${D.companies[c][L() ? 4 : 3]}</small></span><span class="r"><strong>${n[c]}</strong>${L() ? 'routes' : '条航线'}</span></button>`).join('')}</div>`; },
@@ -82,10 +110,10 @@
     }
   };
   const planOut = () => {
-    if (ui.pick) { const l = order.filter(id => match(id, ui.pq)); return `<div class="rows">${l.map(portRow).join('') || `<p class="none">${t('none')}</p>`}</div>`; }
+    if (ui.pick) { const l = order.filter(id => match(id, ui.pq)); return `<div class="rows">${l.map(id => portRow(id)).join('') || `<p class="none">${t('none')}</p>`}</div>`; }
     if (ui.from && ui.from === ui.to) return `<p class="none">${t('same')}</p>`; if (!ui.from || !ui.to) return `<p class="none">${t('pick')}</p>`;
     const l = trips(); if (!l.length) return `<p class="none">${t('noway')}</p>`; ui.trip = Math.min(ui.trip, l.length - 1);
-    return l.map((x, n) => `<div class="trip" role="button" tabindex="0" data-trip="${n}" aria-pressed="${n === ui.trip}"><div class="h"><b>${x.tags.map(k => t(k)).join(' · ')}</b><span>${about(x.min)} · <strong>${x.gap ? (x.fare ? peso(x.fare) + '+' : '') : peso(x.fare)}</strong>${x.gap ? ` ${t('unpriced')}` : ''}</span></div>${x.legs.map(g => `<div class="leg ${g.e.land ? 'land' : ''}" style="--c:${g.e.land ? M.COL.land : M.COL[g.e.o.v]}"><i class="dot"></i><span>${pn(g.from)}</span><i class="bar"></i><small>${g.e.land ? `${t('land')} · ${about(g.e.min)}` : `${cn(g.e.o.c)} · ${t(g.e.o.v)} · ${g.e.known ? dur(g.e.o.t) : about(g.e.min)} · ${isFinite(g.e.f) ? peso(g.e.f) : t('ask')}${g.e.o.chk ? ' · ' + t('chk') : ''}`}</small></div>`).join('')}<div class="leg" style="--c:${M.COL.fast}"><i class="dot"></i><span>${pn(ui.to)}</span></div></div>`).join('') + `<p class="foot">${t('tripfoot')}</p>`;
+    return l.map((x, n) => `<div class="trip" role="button" tabindex="0" data-trip="${n}" aria-pressed="${n === ui.trip}"><div class="h"><b>${x.tags.map(k => t(k)).join(' · ')}</b><span>${about(x.min)} · <strong>${x.gap ? (x.fare ? peso(x.fare) + '+' : '') : peso(x.fare)}</strong>${x.gap ? ` ${t('unpriced')}` : ''}</span></div>${x.legs.map(g => `<div class="leg ${g.e.land ? 'land' : ''}" style="--c:${g.e.land ? M.COL.land : M.COL[g.e.o.v]}"><i class="dot"></i><span>${pn(g.from)}</span><i class="bar"></i><small>${g.e.land ? `${t('land')} · ${about(g.e.min)}` : `${cn(g.e.o.c)} · ${t(g.e.o.v)} · ${g.e.known ? dur(g.e.o.t) : about(g.e.min)} · ${isFinite(g.e.f) ? peso(g.e.f) : t('ask')}${g.e.o.chk ? ' · ' + t('chk') : ''}`}</small></div>`).join('')}<div class="leg" style="--c:${M.COL.fast}"><i class="dot"></i><span>${pn(ui.to)}</span></div></div>`).join('') + `<div class="acts">${shareBtn()}</div><p class="foot">${t('tripfoot')}</p>`;
   };
 
   const viewName = () => ui.route != null ? 'route' : ui.port ? 'port' : ui.company ? 'company' : ui.tab;
@@ -119,7 +147,8 @@
   function thumbs() { for (const [box, sel] of [['#tabs', '[aria-selected=true]'], ['#lang', '[aria-pressed=true]']]) { const b = $(box + ' ' + sel), h = $(box + ' .thumb'); if (!b || !h) continue; if (box === '#tabs' && thumbs.x) { h.style.transition = 'none'; h.style.transform = `translateX(${thumbs.x[0]}px)`; h.style.width = thumbs.x[1] + 'px'; h.offsetWidth; h.style.transition = ''; } h.style.transform = `translateX(${b.offsetLeft}px)`; h.style.width = b.offsetWidth + 'px'; if (box === '#tabs') thumbs.x = [b.offsetLeft, b.offsetWidth]; } }
   const snap = () => ({ tab: ui.tab, port: ui.port, route: ui.route, company: ui.company, scroll: body.scrollTop });
   let mine = '';
-  const hash = () => { const h = ui.route != null ? D.routes[ui.route].a + '-' + D.routes[ui.route].b : ui.port || ''; mine = h; try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { } };
+  const place = () => ui.route != null ? D.routes[ui.route].a + '-' + D.routes[ui.route].b : ui.port || (viewName() === 'plan' && !ui.pick && ui.from && ui.to && ui.from !== ui.to ? [ui.from, ui.to, trips()[ui.trip]?.tags[0]].filter(Boolean).join('~') : '');
+  const hash = () => { const h = place(); mine = h; try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { } };
   function open(o, push = true) { if (push) hist.push(snap()); Object.assign(ui, { port: null, route: null }, o); if (small()) sheet(.46); render(); sync(); hash(); }
   function back() { const h = hist.pop(); Object.assign(ui, h || { port: null, route: null, company: null }); render(true); if (h) body.scrollTop = h.scroll; sync(); hash(); }
   function chrome() {
@@ -130,25 +159,47 @@
     dress();
   }
 
+  /* short messages at the bottom of the screen */
+  const toast = $('#toast'); let toastT;
+  const say = (s, btn) => { toast.innerHTML = `<span>${s}</span>${btn || ''}`; toast.classList.add('on'); clearTimeout(toastT); if (!btn) toastT = setTimeout(() => toast.classList.remove('on'), 3200); };
+
+  /* sharing: the phone's own share sheet, or copy on a computer. Links always point at the public site */
+  const SITE = 'https://jyb635050-ai.github.io/ph-ferry-map/';
+  const message = () => {
+    const n = viewName(), money = r => { const f = minFare(r); return isFinite(f) ? `${peso(f)} ${t('from')}` : t('ask'); };
+    if (n === 'route') { const r = D.routes[ui.route], b = best(r), g = D.guide[r.a + '-' + r.b]; return [`${pn(r.a)} – ${pn(r.b)}`, [b ? dur(b.t) : '', money(r), names(r)].filter(Boolean).join(' · '), g?.last ? `${t('last')}${L() ? ': ' : '：'}${g.last[L()]}` : '', t('sharefoot')]; }
+    if (n === 'port') return [pn(ui.port), `${isle(ui.port)} · ${t('direct', byPort[ui.port].length)}`];
+    const x = trips()[ui.trip]; return [`${pn(ui.from)} → ${pn(ui.to)}`, `${about(x.min)} · ${t('sea')} ${x.gap ? (x.fare ? peso(x.fare) + '+ ' : '') + t('unpriced') : peso(x.fare)}`, ...x.legs.map((g, i) => `${i + 1}. ${pn(g.from)} → ${pn(g.to)}${L() ? ', ' : '，'}${g.e.land ? t('land') : cn(g.e.o.c)}`), t('sharefoot')];
+  };
+  const copy = async s => { try { await navigator.clipboard.writeText(s); return true; } catch { const a = document.createElement('textarea'); a.value = s; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } a.remove(); return ok; } };
+  const share = async () => {
+    const m = message().filter(Boolean), text = m.join('\n'), url = SITE + (L() ? '?lang=en' : '') + '#' + place();
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: m[0], text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    say(t(await copy(text + '\n' + url) ? 'copied' : 'copyno'));
+  };
+
   /* events */
-  const usePort = id => { if (ui.tab === 'plan' && ui.pick && !ui.port && ui.route == null) { ui[ui.pick] = id; ui.pick = null; ui.pq = ''; ui.trip = 0; render(false, true); sync(); return true; } };
+  const usePort = id => { if (ui.tab === 'plan' && ui.pick && !ui.port && ui.route == null) { ui[ui.pick] = id; ui.pick = null; ui.pq = ''; ui.trip = 0; render(false, true); sync(); hash(); return true; } };
   document.addEventListener('click', e => {
     const b = e.target.closest('button,[data-trip]'); if (!b) return; const d = b.dataset;
-    if (d.l) { st.lang = d.l; store.set('ferry-lang', d.l); chrome(); render(false, true); }
+    if (d.l) { st.lang = d.l; store.set('ferry-lang', d.l); try { history.replaceState(null, '', location.pathname + location.hash); } catch { } chrome(); render(false, true); }
+    else if ('share' in d) share();
+    else if ('fresh' in d) { fresh = true; waiting?.postMessage('go'); }
     else if (d.tab) { hist.length = 0; Object.assign(ui, { tab: d.tab, port: null, route: null, company: null, pick: null }); render(); sync(); hash(); }
-    else if (d.region) { ui.region = d.region; render(false, true); pad(); d.region === 'all' ? M.home() : M.fitRoutes([], order.filter(id => regionOf(id) === d.region)); }
+    else if (d.region === 'near') locate();
+    else if (d.region) { ui.region = d.region; render(false, true); pad(); ['all', 'hot'].includes(d.region) ? M.home() : M.fitRoutes([], order.filter(id => regionOf(id) === d.region)); }
     else if (d.port) usePort(d.port) || open({ port: d.port });
     else if (d.route) open({ route: +d.route });
     else if (d.co) open({ company: d.co });
     else if ('back' in d) back();
     else if (d.plan) { const p = ui.port; hist.length = 0; Object.assign(ui, { tab: 'plan', port: null, company: null, pick: null, trip: 0, [d.plan]: p }); const o = d.plan === 'from' ? 'to' : 'from'; if (ui[o] === p || true) { ui[o] = null; ui.pick = o; ui.pq = ''; } render(); sync(); hash(); if (!small()) $('#pf-' + o)?.focus(); }
-    else if ('swap' in d) { [ui.from, ui.to] = [ui.to, ui.from]; ui.pick = null; ui.trip = 0; render(false, true); sync(); }
-    else if (d.trip) { ui.trip = +d.trip; document.querySelectorAll('.trip').forEach((x, i) => x.setAttribute('aria-pressed', i === ui.trip)); sync(); }
+    else if ('swap' in d) { [ui.from, ui.to] = [ui.to, ui.from]; ui.pick = null; ui.trip = 0; render(false, true); sync(); hash(); }
+    else if (d.trip) { ui.trip = +d.trip; document.querySelectorAll('.trip').forEach((x, i) => x.setAttribute('aria-pressed', i === ui.trip)); sync(); hash(); }
     else if (d.type) { const s = st.types; s.has(d.type) ? s.delete(d.type) : s.add(d.type); if (!s.size) ['fast', 'roro', 'night', 'bangka'].forEach(k => s.add(k)); document.querySelectorAll('#types button').forEach(x => x.setAttribute('aria-pressed', s.has(x.dataset.type))); if (['port', 'company'].includes(viewName())) render(false, true); }
     else if (b.id === 'zin') M.zoom(1.7); else if (b.id === 'zout') M.zoom(1 / 1.7); else if (b.id === 'zfit') { pad(); M.home(); }
   });
   body.addEventListener('focusin', e => { const f = e.target.dataset.f; if (f && ui.pick !== f) { const old = ui.pick; ui.pick = f; ui.pq = ''; e.target.value = ''; if (old) { const o = $('#pf-' + old); if (o) o.value = ui[old] ? pn(ui[old]) : ''; } $('#pout').innerHTML = planOut(); } });
-  body.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; $('#list').innerHTML = portList(); } else if (e.target.dataset.f) { ui.pq = e.target.value; $('#pout').innerHTML = planOut(); } });
+  body.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; $('#list').innerHTML = listView(); } else if (e.target.dataset.f) { ui.pq = e.target.value; $('#pout').innerHTML = planOut(); } });
   document.addEventListener('keydown', e => {
     if (e.isComposing) return; const inp = e.target.tagName === 'INPUT';
     if (e.key === 'Enter' && inp) { const r = body.querySelector('.row'); if (r) r.click(); }
@@ -181,13 +232,23 @@
       up = () => { if (!held) return; const g = held; held = null; sheetV = performance.now() - g.t > 80 ? 0 : g.v; const aim = sheetY + sheetV * .16; sheet(g.m < 6 ? (sh > .3 ? .13 : .46) : [.13, .46, TOP].reduce((a, b) => Math.abs(offset(b) - aim) < Math.abs(offset(a) - aim) ? b : a)); };
     for (const el of [$('#grip'), $('header')]) { el.addEventListener('pointerdown', dn); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); } }
 
-  const fromHash = () => { const h = location.hash.slice(1); if (h === mine) return; const i = D.routes.findIndex(r => r.a + '-' + r.b === h || r.b + '-' + r.a === h); if (D.ports[h]) open({ port: h }, false); else if (i >= 0) open({ route: i }, false); };
+  const fromHash = () => {
+    let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { } if (h === mine) return;
+    const [f, to, tag] = h.split('~'); if (D.ports[f] && D.ports[to]) { Object.assign(ui, { tab: 'plan', port: null, route: null, company: null, pick: null, from: f, to, trip: 0 }); ui.trip = Math.max(0, trips().findIndex(x => x.tags.includes(tag))); render(); sync(); hash(); return; }
+    const i = D.routes.findIndex(r => r.a + '-' + r.b === h || r.b + '-' + r.a === h); if (D.ports[h]) open({ port: h }, false); else if (i >= 0) open({ route: i }, false); };
   addEventListener('hashchange', fromHash);
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { thumbs(); sync(); }, 180); dress(); });
 
-  st.lang = store.get('ferry-lang') === 'en' ? 'en' : 'zh';
+  st.lang = (new URLSearchParams(location.search).get('lang') || store.get('ferry-lang')) === 'en' ? 'en' : 'zh';
   $('#logo').innerHTML = ship('fast'); chrome(); render(); pad(); M.home(true); fromHash(); M.start();
-  /* the web font must never hold up the first picture */
-  const wf = document.createElement('link'); wf.rel = 'stylesheet'; wf.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap'; document.head.append(wf);
   document.fonts?.addEventListener?.('loadingdone', () => { render.k = ''; thumbs(); dress(); });
+
+  /* offline copy: see sw.js. A new version waits until the visitor taps Refresh, so nothing changes under their hands */
+  addEventListener('offline', () => say(t('off'))); if (navigator.onLine === false) say(t('off'));
+  if ('serviceWorker' in navigator && /(\.github\.io|^localhost|^127\.0\.0\.1)$/.test(location.hostname)) {
+    const sw = navigator.serviceWorker, offer = w => { waiting = w; say(t('fresh'), `<button class="btn" data-fresh>${t('reload')}</button>`); };
+    const ready = () => { saved = true; if (viewName() === 'ports' && body.scrollTop < 5 && document.activeElement?.id !== 'q') render(false, true); };
+    sw.addEventListener('controllerchange', () => { if (fresh) location.reload(); });
+    addEventListener('load', () => sw.register('sw.js').then(r => { if (r.active) ready(); if (r.waiting && sw.controller) offer(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller) offer(w); else if (w.state === 'activated' && !saved) ready(); }); }); }).catch(() => { }));
+  }
 }

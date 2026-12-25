@@ -6,8 +6,10 @@
 <meta name="claude:search" content="An interactive cartoon map of ferry routes in the Philippines, in Chinese and English. Pick a port to see every port it connects to, with ferry companies, seat classes, fares and sailing times, or plan a multi-leg trip between two islands. Light aqua sea, frosted-glass panels and small animated ships. Also: Philippine ferry route map, island hopping planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237fd3ee'/%3E%3Cpath d='M20 32l6-12q1-2 3-2h12q3 0 5 2l8 12z' fill='%23fff'/%3E%3Cpath d='M7 31h50q0 17-12 17H18Q8 48 7 31z' fill='%23ff5d4a'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><meta name="theme-color" content="#7fd3ee">
+<meta property="og:type" content="website"><meta property="og:title" content="菲律宾渡轮地图 · Philippine ferry map"><meta property="og:description" content="点码头看船能去哪里：船公司、票价、班次和跨岛路线。Ferry routes, fares, times and trip planning."><meta property="og:url" content="https://jyb635050-ai.github.io/ph-ferry-map/"><meta property="og:image" content="https://jyb635050-ai.github.io/ph-ferry-map/icons/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <style>
+@font-face{font-family:Fredoka;src:url(fonts/fredoka.woff2) format("woff2");font-weight:400 600;font-display:swap}
 :root{
   color-scheme:light;
   --ink:#12324a; --soft:#4a677c; --line:rgba(18,50,74,.1); --accent:#ff5d4a; --deep:#d23a2a; --sea:#7fd3ee;
@@ -86,7 +88,7 @@ input:focus{outline:0;background:#fff;box-shadow:0 0 0 3px rgba(22,115,209,.4)}
 .back-b{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 8px;border-radius:20px;font-size:15px;font-weight:500;color:var(--soft);background:rgba(255,255,255,.55);transition:transform .25s var(--pop),background .2s}
 .back-b:hover{background:#fff;transform:translateX(-3px)}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round;flex:none}
-h2{font-size:27px;line-height:1.12;font-weight:600;margin:12px 2px 3px;text-wrap:balance}
+h2{font-size:27px;line-height:1.12;font-weight:600;margin:12px 2px 3px;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
 h2+.sub{color:var(--soft);font-size:15px;margin:0 2px 10px}
 h3{font-size:17px;font-weight:600;margin:20px 2px 9px}
 .note{background:rgba(255,255,255,.55);border-radius:16px;padding:11px 14px;font-size:15px;line-height:1.5}
@@ -156,6 +158,11 @@ dt{color:var(--soft)}dd{margin:0}
 #tip small{font-size:14px;color:var(--soft);display:block;line-height:1.4}
 #tip strong{font-weight:600;color:var(--ink)}
 
+.chip svg.i{width:16px;height:16px;margin:-3px 4px 0 -2px;vertical-align:middle}
+.acts.first{margin:10px 0 12px}
+.guide{background:#fff6dc}.guide:hover{background:#fff9e8}.guide h3{margin:0 0 8px}.guide dl{margin:0;grid-template-columns:minmax(76px,104px) minmax(0,1fr);gap:7px 12px}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:24px;background:var(--ink);color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .2s,transform .3s var(--out),visibility .2s}
+#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast .btn{color:var(--ink);margin-right:-8px}
 @media(max-width:1180px){#types{left:calc(408px + (100% - 408px - 70px)/2)}#types button{min-width:66px;font-size:13px;padding-inline:5px}#types button span::before{display:none}}
 @media(max-width:760px){
   #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:88vh;height:88dvh;border-radius:26px 26px 0 0;will-change:transform}
@@ -198,6 +205,7 @@ dt{color:var(--soft)}dd{margin:0}
   <button id="zfit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <div id="tip" class="glass" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
 
 <script src="data.js"></script>
 <script src="geo.js"></script>
