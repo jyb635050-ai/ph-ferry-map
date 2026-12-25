@@ -5,7 +5,13 @@ from multiprocessing import Pool
 H=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 t=open(H+'/data.js',encoding='utf8').read();D=json.loads(t[t.index('{'):t.rindex('}')+1])
 G=json.load(open(sys.argv[1]));PH=[[p[:2] for p in r] for r in G['ph']];NB=[[p[:2] for p in r] for r in G['nb']]
-X0,Y0,S=116.6,4.4,0.02;W,Hh=int((127.2-X0)/S),int((15.2-Y0)/S)
+# small islands missing from the coastline data: port -> (rough half width, half height in degrees); drawn as simple cartoon islets
+ISLET={'malalison':(.011,.006),'malapascua':(.009,.013),'apo':(.007,.009),'pamilacan':(.010,.008),'carnaza':(.018,.010),'higatangan':(.013,.017),'kalanggaman':(.006,.004),'taganak':(.012,.009)}
+for k,(a,b) in ISLET.items():
+    x,y=D['ports'][k][4:6];q=[[x+a*(1+.13*math.sin(3*t+len(k)))*math.cos(t),y+b*(1+.13*math.cos(2*t+len(k)))*math.sin(t)] for t in(i*math.pi/6 for i in range(12))];PH.append(q+[q[0]])
+# ports that sit right by another island: snap them only to the island of the named port
+SAME={'quezonal':'alabat','mactan':'angasil','bolinao':'manila'}
+X0,Y0,S=116.6,4.4,0.02;W,Hh=int((127.2-X0)/S),int((21.2-Y0)/S)
 def raster():
     m=[bytearray(W) for _ in range(Hh)]
     for r in PH+NB:
@@ -31,14 +37,14 @@ for rad,c in((3,1.15),(2,1.5),(1,2.6)):
 for j in range(Hh):
     for i in range(W):
         if M[j][i]: C[j][i]=45.0
-def snap(x,y):
-    b=(9,x,y);k=math.cos(math.radians(y))
-    for r in PH:
+def snap(x,y,only=None):
+    b=(9,x,y,None);k=math.cos(math.radians(y))
+    for r in ([only] if only else PH):
         for (a,c),(e,f) in zip(r,r[1:]):
             if abs(a-x)>.4 or abs(c-y)>.4: continue
             dx,dy=(e-a)*k,f-c;L=dx*dx+dy*dy;u=0 if L==0 else max(0,min(1,(((x-a)*k)*dx+(y-c)*dy)/L))
             px,py=a+u*(e-a),c+u*(f-c);d=math.hypot((px-x)*k,py-y)
-            if d<b[0]: b=(d,px,py)
+            if d<b[0]: b=(d,px,py,r)
     return b
 def cell(p): return int((p[0]-X0)/S),int((p[1]-Y0)/S)
 def los(a,b):
@@ -91,7 +97,7 @@ def flat(r,tol):
 if __name__=='__main__':
     P={}
     for k,v in D['ports'].items():
-        d,x,y=snap(v[4],v[5]);ok=d<.12
+        w=SAME.get(k);d,x,y,_=snap(v[4],v[5],PH[list(ISLET).index(k)-len(ISLET)] if k in ISLET else snap(*D['ports'][w][4:6])[3] if w else None);ok=d<.12
         if d>.03: print('snap',k,round(d*111,1),'km','' if ok else 'KEPT')
         P[k]=[round(x,4),round(y,4)] if ok else [v[4],v[5]]
     with Pool(8) as p: R=p.map(route,[(P[r['a']],P[r['b']]) for r in D['routes']],4)
@@ -101,6 +107,6 @@ if __name__=='__main__':
         paths[r['a']+'-'+r['b']]=[km]+[v for q in pts for v in q]
     ph=sorted(PH,key=area,reverse=True)
     nb=[r for r in NB if any(115<x<128.5 and 3<y<8.5 for x,y in r)]
-    out={'land':[flat(r,.006) for r in ph if area(r)>2e-5],'near':[flat(r,.02) for r in nb],'ports':P,'paths':paths}
+    out={'land':[flat(r,.006) for r in ph if area(r)>2e-5 or r in PH[-len(ISLET):]],'near':[flat(r,.02) for r in nb],'ports':P,'paths':paths}
     s='window.GEO='+json.dumps(out,separators=(',',':'))+';\n';open(H+'/geo.js','w').write(s)
     print(len(s)//1024,'KB',len(out['land']),'islands',sum(map(len,out['land']))//2,'pts');print({k:v[0] for k,v in list(paths.items())[::6]})

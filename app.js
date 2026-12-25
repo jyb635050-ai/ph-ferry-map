@@ -5,7 +5,7 @@
   const T = {
     title: ['菲律宾渡轮地图', 'Philippine ferry map'], ports: ['码头', 'Ports'], plan: ['规划路线', 'Plan a trip'], cos: ['船公司', 'Companies'],
     search: ['搜码头、岛屿，比如 薄荷岛', 'Search a port or island, e.g. Bohol'], lead: [`点码头看它能去哪里。共 ${Object.keys(D.ports).length} 个码头、${D.routes.length} 条航线。`, `Tap a port to see where it goes. ${Object.keys(D.ports).length} ports, ${D.routes.length} routes.`],
-    all: ['全部', 'All'], luzon: ['吕宋', 'Luzon'], palawan: ['巴拉望', 'Palawan'], visayas: ['米沙鄢', 'Visayas'], mindanao: ['棉兰老', 'Mindanao'],
+    all: ['全部', 'All'], north: ['吕宋北部', 'North Luzon'], luzon: ['吕宋中南部', 'Luzon'], chk: ['班次和船型未核实', 'Not verified'], chkn: ['这条线来自开放地图。是否还在开、用什么船、几点走都没有核实，去之前先问码头。', 'This line comes from open map data. Whether it still runs, the boat and the times are not verified. Ask at the pier first.'], idle: ['无定期客船', 'No scheduled boats'], palawan: ['巴拉望', 'Palawan'], visayas: ['米沙鄢', 'Visayas'], mindanao: ['棉兰老', 'Mindanao'],
     back: ['返回', 'Back'], direct: [n => `可以直达 ${n} 个码头`, n => `Direct boats to ${n} port${n > 1 ? 's' : ''}`], links: [n => `${n} 条航线`, n => `${n} route${n > 1 ? 's' : ''}`],
     none: ['没有找到，换个关键词试试', 'Nothing found. Try another word'], filtered: ['当前船型筛选下没有航线，打开更多船型试试', 'No routes for the boat types switched on. Turn on more types'],
     fast: ['高速船', 'Fast craft'], roro: ['滚装船', 'RoRo ferry'], night: ['过夜大船', 'Overnight ship'], bangka: ['螃蟹船', 'Bangka boat'],
@@ -15,7 +15,7 @@
     A: ['出发', 'From'], B: ['到达', 'To'], pick: ['选码头，也可以直接点地图', 'Pick a port, or tap the map'], swap: ['交换起点和终点', 'Swap start and end'],
     tFast: ['最快', 'Fastest'], tCheap: ['最便宜', 'Cheapest'], tFew: ['换乘最少', 'Fewest changes'], land: ['陆路', 'By road'], noway: ['这两个码头之间暂时没有可连接的路线', 'No connected route between these ports yet'], same: ['起点和终点相同，换一个试试', 'Start and end are the same. Pick another'],
     tripfoot: ['时间不含候船和等车，陆路时间为估算，不含车费。部分航线不是每天都开，出发前请核对班次。', 'Times leave out waiting. Road times are estimates and road fares are not included. Some routes do not sail daily, so check before you go.'],
-    foot: ['票价为成人普通票，整理于 2026 年 12 月 25 日，会随燃油附加费变动，不含码头费。12 月 25 日和 1 月 1 日班次通常会减少。订票前请以船公司为准。', 'Regular adult fares, compiled 25 December 2026. They change with fuel surcharges and exclude terminal fees. Expect fewer sailings on 25 December and 1 January. Confirm with the company before you book.'],
+    foot: ['票价为成人普通票，整理于 2026 年 12 月 25 日，会随燃油附加费变动，不含码头费。12 月 25 日和 1 月 1 日班次通常会减少。订票前请以船公司为准。部分航线数据 © OpenStreetMap 贡献者。', 'Regular adult fares, compiled 25 December 2026. They change with fuel surcharges and exclude terminal fees. Expect fewer sailings on 25 December and 1 January. Confirm with the company before you book. Some route data © OpenStreetMap contributors.'],
     colead: ['点公司，看它的航线网。', 'Tap a company to see its network.'], est: ['约 ', 'about '], reset: ['看全图', 'Whole map'], zin: ['放大', 'Zoom in'], zout: ['缩小', 'Zoom out'], unpriced: ['部分票价待查', 'some fares unknown'], more: ['查看这段船票', 'See this ferry'],
   };
   const CL = { openair: ['露天座', 'Open air'], tourist: ['经济座/铺（空调）', 'Tourist'], business: ['商务舱', 'Business'], economy: ['经济舱', 'Economy'], reclining: ['躺椅座', 'Reclining seat'], ecobunk: ['经济床位', 'Economy bunk'], tourbunk: ['空调床位', 'Tourist bunk'], cabin: ['客舱房间', 'Cabin'], premium: ['高级经济', 'Premium'], regular: ['普通票', 'Regular'], vip2: ['VIP 双人间/整间', 'VIP room for 2'], vip3: ['VIP 三人间/整间', 'VIP room for 3'], vip5: ['VIP 五人间/整间', 'VIP room for 5'], suite2: ['双人套房/整间', 'Suite for 2'], fastcraft: ['高速船', 'Fast craft'], roroseat: ['滚装船座位', 'RoRo seat'], day: ['白天', 'Daytime'], evening: ['晚 8 点后', 'After 8 pm'], aircon: ['空调舱', 'Air-con'], lounge: ['休息厅', 'Lounge'], bunk: ['最低床位', 'Cheapest bunk'] };
@@ -23,6 +23,7 @@
   const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, ship = k => S[k][2].replace('<svg ', '<svg aria-hidden="true" ');
   const peso = n => '₱' + n.toLocaleString('en-US');
   const pn = id => D.ports[id][L() ? 0 : 1], isle = id => D.ports[id][L() ? 2 : 3], cn = id => (L() && D.companies[id][5]) || (L() ? D.companies[id][0] : D.companies[id][0]);
+  const mark = c => cn(c).replace(/[^A-Z0-9\u4e00-\u9fa5]/g, '').slice(0, 2);
   const hrs = m => (Math.round(m / 6) / 10).toString();
   const dur = r => { if (!r) return ''; const [a, b] = r; if (b < 90) return (a === b ? a : `${a}–${b}`) + (L() ? ' min' : ' 分钟'); return (a === b ? hrs(a) : `${hrs(a)}–${hrs(b)}`) + (L() ? ' h' : ' 小时'); };
   const about = m => t('est') + dur([Math.round(m), Math.round(m)]);
@@ -30,8 +31,8 @@
   const opFare = o => { let m = Infinity; for (const f of o.f || []) if (!/^(vip|suite)/.test(f[0])) m = Math.min(m, f[1]); return m; };
   const best = r => r.ops.filter(o => o.t).sort((a, b) => a.t[0] - b.t[0])[0];
   const mapR = r => M.routes[D.routes.indexOf(r)], idx = r => D.routes.indexOf(r);
-  const regionOf = id => { const i = D.ports[id][2]; return /Luzon|Mindoro|Marinduque|Catanduanes|Masbate/.test(i) ? 'luzon' : /Palawan|Busuanga|Culion|Cuyo/.test(i) ? 'palawan' : /Mindanao|Siargao|Dinagat|Camiguin|Basilan|Jolo|Samal/.test(i) ? 'mindanao' : 'visayas'; };
-  const byPort = {}; D.routes.forEach((r, i) => { (byPort[r.a] ??= []).push(i); (byPort[r.b] ??= []).push(i); });
+  const regionOf = id => { const i = D.ports[id][2]; return D.ports[id][5] > 15 ? 'north' : /Luzon|Mindoro|Marinduque|Catanduanes|Masbate|Polillo|Patnanungan|Jomalig|Alabat|Cagbalete|Corregidor|Lubang|Tingloy|Calaguas|Albay/.test(i) ? 'luzon' : /Palawan|Busuanga|Culion|Cuyo|Balabac/.test(i) ? 'palawan' : /Mindanao|Siargao|Dinagat|Bucas|Camiguin|Basilan|Jolo|Samal|Talikud|Sarangani|Tawi|Sabah/.test(i) ? 'mindanao' : 'visayas'; };
+  const byPort = Object.fromEntries(Object.keys(D.ports).map(id => [id, []])); D.routes.forEach((r, i) => { byPort[r.a].push(i); byPort[r.b].push(i); });
   const order = Object.keys(D.ports).sort((a, b) => byPort[b].length - byPort[a].length);
 
   const ui = { tab: 'ports', port: null, route: null, company: null, region: 'all', q: '', from: 'manila', to: 'cagban', pick: null, pq: '', trip: 0 };
@@ -39,7 +40,7 @@
 
   /* trip planner: best path by time, money, or number of changes */
   const EST = { fast: 48, roro: 20, night: 26, bangka: 18 };
-  const edges = []; D.routes.forEach((r, i) => r.ops.forEach(o => { const known = !!o.t, min = known ? (o.t[0] + o.t[1]) / 2 : M.km(r) / EST[o.v] * 60 + 15, f = opFare(o); edges.push({ a: r.a, b: r.b, i, o, min, known, f, wait: o.n ? Math.min(240, 720 / o.n) : o.v === 'bangka' ? 15 : o.v === 'night' ? 420 : 200 }); }));
+  const edges = []; D.routes.forEach((r, i) => r.ops.forEach(o => { const known = !!o.t, min = known ? (o.t[0] + o.t[1]) / 2 : M.km(r) / EST[o.v] * 60 + 15, f = opFare(o); edges.push({ a: r.a, b: r.b, i, o, min, known, f, wait: o.chk ? 320 : o.n ? Math.min(240, 720 / o.n) : o.v === 'bangka' ? 15 : o.v === 'night' ? 420 : 200 }); }));
   D.land.forEach(l => edges.push({ a: l[0], b: l[1], land: 1, min: l[2], f: 0, wait: 20 }));
   const adj = {}; edges.forEach(e => { (adj[e.a] ??= []).push([e, e.b]); (adj[e.b] ??= []).push([e, e.a]); });
   const COST = { tFast: e => e.min + e.wait + 30, tCheap: e => e.land ? e.min * 2.2 + 40 : (isFinite(e.f) ? e.f : 8000) + 40 + e.min * .05, tFew: e => 1e5 * (e.land && e.min < 45 ? .3 : 1) + e.min + e.wait };
@@ -51,28 +52,29 @@
   const priceCell = r => { const f = minFare(r); return isFinite(f) ? `<strong>${peso(f)}</strong>${t('from')}` : `<span>${t('ask')}</span>`; };
   const shown = i => M.visible(M.routes[i]);
   const names = r => [...new Set(r.ops.map(o => cn(o.c)))].join(L() ? ', ' : '、');
-  const routeRow = (i, from) => { const full = D.routes[i], r = ui.company ? { ...full, ops: full.ops.filter(o => o.c === ui.company) } : full, to = from ? (r.a === from ? r.b : r.a) : null, b = best(r); return `<button class="row" data-route="${i}" ${to ? `data-to="${to}"` : ''}><span class="ic">${ship(opTypes(r))}</span><span><b>${to ? pn(to) : `${pn(r.a)} – ${pn(r.b)}`}</b><small>${[b ? dur(b.t) : '', names(r)].filter(Boolean).join(' · ')}</small></span><span class="r">${priceCell(r)}</span></button>`; };
-  const portRow = id => `<button class="row" data-port="${id}"><span class="num">${byPort[id].length}</span><span><b>${pn(id)}</b><small>${isle(id)}${L() ? '' : ' · ' + D.ports[id][0]}</small></span><span class="r">${ic('M9 6l6 6-6 6')}</span></button>`;
+  const routeRow = (i, from) => { const full = D.routes[i], r = ui.company ? { ...full, ops: full.ops.filter(o => o.c === ui.company) } : full, to = from ? (r.a === from ? r.b : r.a) : null, b = best(r); return `<button class="row" data-route="${i}" ${to ? `data-to="${to}"` : ''}><span class="ic">${ship(opTypes(r))}</span><span><b>${to ? pn(to) : `${pn(r.a)} – ${pn(r.b)}`}</b><small>${[b ? dur(b.t) : '', names(r), r.ops.every(o => o.chk) ? t('chk') : ''].filter(Boolean).join(' · ')}</small></span><span class="r">${priceCell(r)}</span></button>`; };
+  const portRow = id => `<button class="row" data-port="${id}"><span class="num">${byPort[id].length}</span><span><b>${pn(id)}</b><small>${byPort[id].length ? '' : t('idle') + ' · '}${isle(id)}${L() ? '' : ' · ' + D.ports[id][0]}</small></span><span class="r">${ic('M9 6l6 6-6 6')}</span></button>`;
   const match = (id, q) => { q = q.trim().toLowerCase(); return !q || D.ports[id].slice(0, 4).join(' ').toLowerCase().includes(q) || id.includes(q); };
   const backBtn = () => `<button class="back-b" data-back>${ic('M15 6l-6 6 6 6')}${t('back')}</button>`;
   const searchBox = (id, val, ph) => `<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.500 16.500 21 21"/></svg><input id="${id}" value="${val.replace(/"/g, '&quot;')}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" enterkeyhint="search"></div>`;
   const portList = () => { const l = order.filter(id => match(id, ui.q) && (ui.region === 'all' || regionOf(id) === ui.region)); return l.length ? l.map(portRow).join('') : `<p class="none">${t('none')}</p>`; };
 
   const V = {
-    ports: () => `${searchBox('q', ui.q, t('search'))}<div class="chips">${['all', 'luzon', 'palawan', 'visayas', 'mindanao'].map(k => `<button class="chip" data-region="${k}" aria-pressed="${ui.region === k}">${t(k)}</button>`).join('')}</div><p class="lead">${t('lead')}</p><div class="rows" id="list">${portList()}</div><p class="foot">${t('foot')}</p>`,
-    port: () => { const id = ui.port, p = D.ports[id], l = byPort[id].filter(shown).sort((a, b) => minFare(D.routes[a]) - minFare(D.routes[b]) || 0); return `${backBtn()}<h2>${pn(id)}</h2><p class="sub">${L() ? isle(id) : `${p[0]} · ${isle(id)}`}</p><p class="note">${p[L() ? 7 : 6]}</p><div class="acts"><button class="btn" data-plan="from">${t('fromhere')}</button><button class="btn" data-plan="to">${t('tohere')}</button></div><h3>${t('direct', byPort[id].length)}</h3><div class="rows">${l.map(i => routeRow(i, id)).join('') || `<p class="none">${t('filtered')}</p>`}</div><p class="foot">${t('foot')}</p>`; },
+    ports: () => `${searchBox('q', ui.q, t('search'))}<div class="chips">${['all', 'north', 'luzon', 'palawan', 'visayas', 'mindanao'].map(k => `<button class="chip" data-region="${k}" aria-pressed="${ui.region === k}">${t(k)}</button>`).join('')}</div><p class="lead">${t('lead')}</p><div class="rows" id="list">${portList()}</div><p class="foot">${t('foot')}</p>`,
+    port: () => { const id = ui.port, p = D.ports[id], l = byPort[id].filter(shown).sort((a, b) => minFare(D.routes[a]) - minFare(D.routes[b]) || 0); return `${backBtn()}<h2>${pn(id)}</h2><p class="sub">${L() ? isle(id) : `${p[0]} · ${isle(id)}`}</p>${p[6] ? `<p class="note">${p[L() ? 7 : 6]}</p>` : ''}<div class="acts" ${byPort[id].length ? '' : 'hidden'}><button class="btn" data-plan="from">${t('fromhere')}</button><button class="btn" data-plan="to">${t('tohere')}</button></div>${byPort[id].length ? `<h3>${t('direct', byPort[id].length)}</h3>` : ''}<div class="rows">${l.map(i => routeRow(i, id)).join('') || (byPort[id].length ? `<p class="none">${t('filtered')}</p>` : '')}</div><p class="foot">${t('foot')}</p>`; },
     route: () => {
       const r = D.routes[ui.route]; return `${backBtn()}<h2>${pn(r.a)} – ${pn(r.b)}</h2><p class="sub">${isle(r.a)} – ${isle(r.b)} · ${t('dist', M.km(r))}</p>${r.ops.map(o => {
         const c = D.companies[o.c], sch = [o.n ? t('perday', o.n) : '', o.at || '', o[L() ? 'en' : 'zh'] || ''].filter(Boolean).join(L() ? '. ' : '；');
-        return `<section class="op"><div class="top"><span class="badge" style="background:${c[1]}">${c[0].replace(/[^A-Z0-9\u4e00-\u9fa5]/g, '').slice(0, 2)}</span><span><b>${cn(o.c)}</b><small>${t(o.v)}</small></span><span class="ship">${ship(o.v)}</span></div>
+        return `<section class="op"><div class="top"><span class="badge" style="background:${c[1]}">${mark(o.c)}</span><span><b>${cn(o.c)}</b><small>${t(o.v)}</small></span><span class="ship">${ship(o.v)}</span></div>
         ${o.t || sch ? `<dl>${o.t ? `<dt>${t('time')}</dt><dd>${dur(o.t)}</dd>` : ''}${sch ? `<dt>${t('dep')}</dt><dd>${sch}</dd>` : ''}</dl>` : ''}
         ${o.f ? `<div class="fares">${o.f.map((f, j) => `<div class="fare"><span>${CL[f[0]][L()]}</span><strong>${peso(f[1])}</strong>${o.from && !j ? ` <small>${t('from')}</small>` : ''}</div>`).join('')}</div>` : `<p>${t('nofare')}</p>`}
+        ${o.chk ? `<p><span class="tag">${t('chk')}</span></p><p class="warn">${t('chkn')}</p>` : ''}
         ${o.old ? `<p><span class="tag">${t('old')}</span></p>` : ''}${o.nz ? `<p class="warn">${o[L() ? 'ne' : 'nz']}</p>` : ''}
         ${c[2] ? `<div class="acts"><a class="btn" href="${c[2]}" target="_blank" rel="noopener">${t('site')}${ic('M7 17 17 7M9 7h8v8')}</a></div>` : ''}
         <p class="src">${t('src')}${o.src.map(s => `<a href="${D.sources[s][2]}" target="_blank" rel="noopener">${D.sources[s][L()]}</a>`).join(L() ? '; ' : '；')}</p></section>`;
       }).join('')}${r.go ? `<div class="acts"><a class="btn main" href="https://12go.asia/${L() ? 'en' : 'zh'}/travel/${r.go}" target="_blank" rel="noopener">${t('go12')}${ic('M7 17 17 7M9 7h8v8')}</a></div>` : ''}<p class="foot">${t('foot')}</p>`;
     },
-    cos: () => { const n = {}; D.routes.forEach(r => new Set(r.ops.map(o => o.c)).forEach(c => n[c] = (n[c] || 0) + 1)); return `<p class="lead">${t('colead')}</p><div class="rows">${Object.keys(D.companies).sort((a, b) => n[b] - n[a]).map(c => `<button class="row" data-co="${c}"><span class="badge" style="background:${D.companies[c][1]}">${D.companies[c][0].replace(/[^A-Z0-9\u4e00-\u9fa5]/g, '').slice(0, 2)}</span><span><b>${cn(c)}</b><small>${D.companies[c][L() ? 4 : 3]}</small></span><span class="r"><strong>${n[c]}</strong>${L() ? 'routes' : '条航线'}</span></button>`).join('')}</div>`; },
+    cos: () => { const n = {}, GEN = c => +(c === 'local' || c === 'tbc'); D.routes.forEach(r => new Set(r.ops.map(o => o.c)).forEach(c => n[c] = (n[c] || 0) + 1)); return `<p class="lead">${t('colead')}</p><div class="rows">${Object.keys(D.companies).sort((a, b) => GEN(a) - GEN(b) || n[b] - n[a]).map(c => `<button class="row" data-co="${c}"><span class="badge" style="background:${D.companies[c][1]}">${mark(c)}</span><span><b>${cn(c)}</b><small>${D.companies[c][L() ? 4 : 3]}</small></span><span class="r"><strong>${n[c]}</strong>${L() ? 'routes' : '条航线'}</span></button>`).join('')}</div>`; },
     company: () => { const c = D.companies[ui.company], l = D.routes.map((r, i) => i).filter(i => D.routes[i].ops.some(o => o.c === ui.company) && shown(i)); return `${backBtn()}<h2>${cn(ui.company)}</h2><p class="sub">${c[L() ? 4 : 3]}</p>${c[2] ? `<div class="acts"><a class="btn main" href="${c[2]}" target="_blank" rel="noopener">${t('site')}${ic('M7 17 17 7M9 7h8v8')}</a></div>` : ''}<h3>${t('links', l.length)}</h3><div class="rows">${l.map(i => routeRow(i)).join('') || `<p class="none">${t('filtered')}</p>`}</div>`; },
     plan: () => {
       const field = k => `<label><span>${t(k === 'from' ? 'A' : 'B')}</span><input id="pf-${k}" data-f="${k}" value="${ui.pick === k ? ui.pq.replace(/"/g, '&quot;') : ui[k] ? pn(ui[k]) : ''}" placeholder="${t('pick')}" autocomplete="off"></label>`;
@@ -83,7 +85,7 @@
     if (ui.pick) { const l = order.filter(id => match(id, ui.pq)); return `<div class="rows">${l.map(portRow).join('') || `<p class="none">${t('none')}</p>`}</div>`; }
     if (ui.from && ui.from === ui.to) return `<p class="none">${t('same')}</p>`; if (!ui.from || !ui.to) return `<p class="none">${t('pick')}</p>`;
     const l = trips(); if (!l.length) return `<p class="none">${t('noway')}</p>`; ui.trip = Math.min(ui.trip, l.length - 1);
-    return l.map((x, n) => `<div class="trip" role="button" tabindex="0" data-trip="${n}" aria-pressed="${n === ui.trip}"><div class="h"><b>${x.tags.map(k => t(k)).join(' · ')}</b><span>${about(x.min)} · <strong>${x.gap ? (x.fare ? peso(x.fare) + '+' : '') : peso(x.fare)}</strong>${x.gap ? ` ${t('unpriced')}` : ''}</span></div>${x.legs.map(g => `<div class="leg ${g.e.land ? 'land' : ''}" style="--c:${g.e.land ? M.COL.land : M.COL[g.e.o.v]}"><i class="dot"></i><span>${pn(g.from)}</span><i class="bar"></i><small>${g.e.land ? `${t('land')} · ${about(g.e.min)}` : `${cn(g.e.o.c)} · ${t(g.e.o.v)} · ${g.e.known ? dur(g.e.o.t) : about(g.e.min)} · ${isFinite(g.e.f) ? peso(g.e.f) : t('ask')}`}</small></div>`).join('')}<div class="leg" style="--c:${M.COL.fast}"><i class="dot"></i><span>${pn(ui.to)}</span></div></div>`).join('') + `<p class="foot">${t('tripfoot')}</p>`;
+    return l.map((x, n) => `<div class="trip" role="button" tabindex="0" data-trip="${n}" aria-pressed="${n === ui.trip}"><div class="h"><b>${x.tags.map(k => t(k)).join(' · ')}</b><span>${about(x.min)} · <strong>${x.gap ? (x.fare ? peso(x.fare) + '+' : '') : peso(x.fare)}</strong>${x.gap ? ` ${t('unpriced')}` : ''}</span></div>${x.legs.map(g => `<div class="leg ${g.e.land ? 'land' : ''}" style="--c:${g.e.land ? M.COL.land : M.COL[g.e.o.v]}"><i class="dot"></i><span>${pn(g.from)}</span><i class="bar"></i><small>${g.e.land ? `${t('land')} · ${about(g.e.min)}` : `${cn(g.e.o.c)} · ${t(g.e.o.v)} · ${g.e.known ? dur(g.e.o.t) : about(g.e.min)} · ${isFinite(g.e.f) ? peso(g.e.f) : t('ask')}${g.e.o.chk ? ' · ' + t('chk') : ''}`}</small></div>`).join('')}<div class="leg" style="--c:${M.COL.fast}"><i class="dot"></i><span>${pn(ui.to)}</span></div></div>`).join('') + `<p class="foot">${t('tripfoot')}</p>`;
   };
 
   const viewName = () => ui.route != null ? 'route' : ui.port ? 'port' : ui.company ? 'company' : ui.tab;
@@ -134,7 +136,7 @@
     const b = e.target.closest('button,[data-trip]'); if (!b) return; const d = b.dataset;
     if (d.l) { st.lang = d.l; store.set('ferry-lang', d.l); chrome(); render(false, true); }
     else if (d.tab) { hist.length = 0; Object.assign(ui, { tab: d.tab, port: null, route: null, company: null, pick: null }); render(); sync(); hash(); }
-    else if (d.region) { ui.region = d.region; render(false, true); }
+    else if (d.region) { ui.region = d.region; render(false, true); pad(); d.region === 'all' ? M.home() : M.fitRoutes([], order.filter(id => regionOf(id) === d.region)); }
     else if (d.port) usePort(d.port) || open({ port: d.port });
     else if (d.route) open({ route: +d.route });
     else if (d.co) open({ company: d.co });

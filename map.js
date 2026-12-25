@@ -28,7 +28,7 @@ window.FerryMap = (() => {
   const LAND = G.land.map(ring), NEAR = G.near.map(ring);
   const on = (set, x, y) => set.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1 && L.isPointInPath(r.p, x, y));
 
-  const ports = Object.entries(D.ports).map(([id, p]) => ({ id, en: p[0], zh: p[1], x: G.ports[id][0], y: my(G.ports[id][1]), deg: 0, s: 1, a: 1, la: 0, ox: 0, oy: 0, side: 0, want: null, pr: 0 }));
+  const ports = Object.entries(D.ports).map(([id, p]) => ({ id, en: p[0], zh: p[1], x: G.ports[id][0], y: my(G.ports[id][1]), deg: 0, s: 1, a: 1, la: 0, ox: 0, oy: 0, side: 0, want: null, pr: 0, z: 0, shy: false }));
   const P = Object.fromEntries(ports.map(p => [p.id, p]));
   const chaikin = q => { const o = [q[0]]; for (let i = 0; i < q.length - 1; i++) { const [a, b] = q[i], [c, d] = q[i + 1]; if (i) o.push([a * .75 + c * .25, b * .75 + d * .25]); if (i < q.length - 2) o.push([a * .25 + c * .75, b * .25 + d * .75]); } o.push(q[q.length - 1]); return o; };
   const routes = D.routes.map((r, i) => {
@@ -42,6 +42,10 @@ window.FerryMap = (() => {
     const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
     return { i, r, q, len, total: len[len.length - 1], path, h: 0, sa: 0, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], phase: (i * .381966) % 1, types: [...new Set(r.ops.map(o => o.v))] };
   });
+  /* busy ports come first: a smaller port waits until there is room for its pin, so zooming in keeps revealing more of them */
+  routes.forEach(r => { r.chk = r.r.ops.every(o => o.chk); if (!r.chk) { P[r.r.a].ok = (P[r.r.a].ok || 0) + 1; P[r.r.b].ok = (P[r.r.b].ok || 0) + 1; } });
+  const rank = p => (p.ok || 0) + p.deg * .3;
+  [...ports].sort((a, b) => rank(b) - rank(a)).forEach((p, i, l) => { for (let j = 0; j < i; j++) { const d = Math.hypot(p.x - l[j].x, p.y - l[j].y); p.z = Math.max(p.z, Math.min(700, 21 / (d || .001))); } });
   const landLinks = {}; (D.land || []).forEach(l => landLinks[l[0] + '-' + l[1]] = l);
   const at = (r, t) => {
     const d = t * r.total; let a = 0, b = r.len.length - 1;
@@ -67,7 +71,7 @@ window.FerryMap = (() => {
   IMG.wake = oval('rgba(255,255,255,.75)'); IMG.shade = oval('#0a4a70');
   IMG.wavelet = mips(24, 10, 96, x => { x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); x.moveTo(2.4, 7); x.quadraticCurveTo(7.2, 2.2, 12, 7); x.quadraticCurveTo(16.8, 2.2, 21.6, 7); x.stroke(); });
   const pin = col => mips(40, 40, 96, x => { const dot = (X, Y, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.fill(); }; dot(20, 22.4, 16, 'rgba(10,60,95,.28)'); dot(20, 20, 16, '#fff'); dot(20, 20, 9.8, col); dot(17.3, 17, 2.8, '#fff'); });
-  IMG.pin = pin('#12324a'); IMG.pinHot = pin('#ff5d4a');
+  IMG.pin = pin('#12324a'); IMG.pinHot = pin('#ff5d4a'); IMG.pinOff = pin('#9aa9b3');
   const pick = (s, px) => { const m = s.m; let i = m.length - 1; while (i && m[i].w < px) i--; return m[i]; };
   const blit = (c, s, x, y, w, h) => c.drawImage(s.im, s.x, s.y, s.w, s.h, x, y, w, h);
   const draw = (c, k, x, y, w, flip, rot = 0) => {
@@ -81,12 +85,12 @@ window.FerryMap = (() => {
   const rnd = (s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296))(77);
   const trees = [], waves = [];
   for (let i = 0; i < 9000 && trees.length < 1500; i++) { const x = 117 + rnd() * 9.8, y = lerp(my(18.7), my(5), rnd()); if (on(LAND, x, y) && on(LAND, x + .02, y + .02) && on(LAND, x - .02, y)) trees.push({ x, y, r: trees.length % 97 / 97, s: .75 + rnd() * .5 }); }
-  for (let i = 0; i < 900; i++) { const x = 114 + rnd() * 16, y = lerp(my(21), my(2), rnd()); if (![[0, 0], [.12, 0], [-.12, 0], [0, .1], [0, -.1]].some(o => on(LAND, x + o[0], y + o[1]) || on(NEAR, x + o[0], y + o[1]))) waves.push({ x, y, r: i / 900, p: rnd() * TAU }); }
+  for (let i = 0; i < 900; i++) { const x = 114 + rnd() * 16, y = lerp(my(22.5), my(2), rnd()); if (![[0, 0], [.12, 0], [-.12, 0], [0, .1], [0, -.1]].some(o => on(LAND, x + o[0], y + o[1]) || on(NEAR, x + o[0], y + o[1]))) waves.push({ x, y, r: i / 900, p: rnd() * TAU }); }
   trees.sort((a, b) => a.y - b.y);
   const props = [['volcano', 123.685, 13.257, .62], ['volcano', 121.0, 14.01, .34], ['mountain', 120.95, 16.7, .9], ['mountain', 121.7, 17.4, .8], ['mountain', 121.05, 13.0, .5], ['hills', 124.17, 9.79, .42], ['volcano', 123.13, 10.41, .46], ['mountain', 125.27, 7.0, .7], ['mountain', 124.6, 7.9, .7], ['volcano', 124.72, 9.17, .13], ['karst', 119.45, 11.08, .26], ['karst', 120.2, 12.1, .2], ['palm', 121.925, 11.968, .05], ['jeepney', 121.12, 14.72, .42], ['mountain', 122.3, 11.2, .5], ['mountain', 118.6, 9.75, .3], ['mountain', 125.0, 11.7, .5], ['palm', 123.6, 9.19, .09], ['palm', 126.05, 9.87, .1], ['palm', 122.55, 12.41, .13]];
   const swim = [['whale', 123.62, 9.3, .34], ['turtle', 123.05, 8.95, .22], ['surf', 126.42, 9.75, .16], ['whale', 119.6, 8.2, .6], ['turtle', 120.65, 11.4, .28], ['whale', 124.75, 14.6, .55]];
   const clouds = Array.from({ length: 7 }, (_, i) => ({ x: 116 + i * 1.9, y: my(6 + (i * 5.3) % 12), s: 1 + (i % 3) * .35, v: .018 + (i % 4) * .006 }));
-  const isles = [['吕宋岛', 'Luzon', 121.3, 15.7, 20], ['棉兰老岛', 'Mindanao', 125.1, 7.6, 20], ['巴拉望岛', 'Palawan', 118.55, 9.55, 30], ['民都洛岛', 'Mindoro', 121.1, 12.85, 45], ['班乃岛', 'Panay', 122.5, 11.15, 45], ['内格罗斯岛', 'Negros', 122.9, 10.1, 75], ['宿务岛', 'Cebu', 123.72, 10.62, 160], ['薄荷岛', 'Bohol', 124.17, 9.76, 130], ['莱特岛', 'Leyte', 124.82, 10.92, 120], ['萨马岛', 'Samar', 125.05, 11.9, 45], ['马斯巴特岛', 'Masbate', 123.6, 12.2, 130], ['马林杜克岛', 'Marinduque', 121.97, 13.38, 110], ['锡布延岛', 'Sibuyan', 122.57, 12.4, 160], ['塔布拉斯岛', 'Tablas', 122.06, 12.4, 160], ['卡坦端内斯岛', 'Catanduanes', 124.24, 13.8, 95], ['锡亚高岛', 'Siargao', 126.06, 9.89, 150], ['锡基霍尔岛', 'Siquijor', 123.58, 9.185, 220], ['甘米银岛', 'Camiguin', 124.73, 9.165, 260], ['吉马拉斯岛', 'Guimaras', 122.62, 10.57, 170], ['布桑加岛', 'Busuanga', 120.08, 12.13, 150], ['迪纳加特群岛', 'Dinagat', 125.6, 10.17, 130], ['长滩岛', 'Boracay', 121.927, 11.975, 700], ['班塔延岛', 'Bantayan', 123.75, 11.2, 300], ['巴西兰岛', 'Basilan', 122.03, 6.57, 130], ['卡莫特斯群岛', 'Camotes', 124.37, 10.68, 260], ['霍洛岛', 'Jolo', 121.15, 5.97, 170]].map(i => ({ zh: i[0], en: i[1], x: i[2], y: my(i[3]), k: i[4] }));
+  const isles = [['巴丹群岛', 'Batanes', 122.25, 20.6, 40], ['巴布延群岛', 'Babuyan Islands', 122.2, 19.2, 40], ['波利略岛', 'Polillo', 121.93, 14.83, 150], ['巴西兰岛', 'Basilan', 122.0, 6.55, 130], ['塔威塔威', 'Tawi-Tawi', 120.0, 5.2, 90], ['霍洛岛', 'Jolo', 121.15, 5.95, 130], ['吕宋岛', 'Luzon', 121.3, 15.7, 20], ['棉兰老岛', 'Mindanao', 125.1, 7.6, 20], ['巴拉望岛', 'Palawan', 118.55, 9.55, 30], ['民都洛岛', 'Mindoro', 121.1, 12.85, 45], ['班乃岛', 'Panay', 122.5, 11.15, 45], ['内格罗斯岛', 'Negros', 122.9, 10.1, 75], ['宿务岛', 'Cebu', 123.72, 10.62, 160], ['薄荷岛', 'Bohol', 124.17, 9.76, 130], ['莱特岛', 'Leyte', 124.82, 10.92, 120], ['萨马岛', 'Samar', 125.05, 11.9, 45], ['马斯巴特岛', 'Masbate', 123.6, 12.2, 130], ['马林杜克岛', 'Marinduque', 121.97, 13.38, 110], ['锡布延岛', 'Sibuyan', 122.57, 12.4, 160], ['塔布拉斯岛', 'Tablas', 122.06, 12.4, 160], ['卡坦端内斯岛', 'Catanduanes', 124.24, 13.8, 95], ['锡亚高岛', 'Siargao', 126.06, 9.89, 150], ['锡基霍尔岛', 'Siquijor', 123.58, 9.185, 220], ['甘米银岛', 'Camiguin', 124.73, 9.165, 260], ['吉马拉斯岛', 'Guimaras', 122.62, 10.57, 170], ['布桑加岛', 'Busuanga', 120.08, 12.13, 150], ['迪纳加特群岛', 'Dinagat', 125.6, 10.17, 130], ['长滩岛', 'Boracay', 121.927, 11.975, 700], ['班塔延岛', 'Bantayan', 123.75, 11.2, 300], ['巴西兰岛', 'Basilan', 122.03, 6.57, 130], ['卡莫特斯群岛', 'Camotes', 124.37, 10.68, 260], ['霍洛岛', 'Jolo', 121.15, 5.97, 170]].map(i => ({ zh: i[0], en: i[1], x: i[2], y: my(i[3]), k: i[4] }));
   isles.push({ zh: '马来西亚 · 沙巴', en: 'Sabah, Malaysia', x: 117.4, y: my(5.55), k: 40, dim: 1 });
   const seas = [['苏禄海', 'Sulu Sea', 119.9, 8.7], ['菲律宾海', 'Philippine Sea', 126.2, 13.5], ['米沙鄢海', 'Visayan Sea', 123.5, 11.45], ['保和海', 'Bohol Sea', 124.1, 8.95], ['南海', 'South China Sea', 118.6, 13.6], ['西里伯斯海', 'Celebes Sea', 123.2, 5.3]].map(i => ({ zh: i[0], en: i[1], x: i[2], y: my(i[3]) }));
 
@@ -129,11 +133,11 @@ window.FerryMap = (() => {
   const thin = () => clamp(1.7 + Math.log2(v.k / 45) * .55, 1.6, 4);
   const seen = (r, b) => r.box[2] > b.x0 && r.box[0] < b.x1 && r.box[3] > b.y0 && r.box[1] < b.y1;
   function drawNet() {
-    const b = begin(net), c = net.c, k = v.k, t = thin(), dash = [7 / k, 6 / k]; world(c, MW, MH, net, res);
+    const b = begin(net), c = net.c, k = v.k, t = thin(), dash = [7 / k, 6 / k], dots = [1 / k, 6 / k]; world(c, MW, MH, net, res);
     for (const r of routes) {
-      if (!visible(r) || !seen(r, b)) continue;
-      c.globalAlpha = .8; c.setLineDash([]); c.lineWidth = (t + 3.4) / k; c.strokeStyle = 'rgba(255,255,255,.88)'; c.stroke(r.path);
-      c.setLineDash(dash); c.lineWidth = t / k; c.strokeStyle = colour(r); c.stroke(r.path);
+      if (!visible(r) || !seen(r, b) || P[r.r.a].z > k && P[r.r.b].z > k) continue;
+      c.globalAlpha = r.chk ? .55 : .8; c.setLineDash([]); c.lineWidth = (t + 3.4) / k; c.strokeStyle = 'rgba(255,255,255,.88)'; c.stroke(r.path);
+      c.setLineDash(r.chk ? dots : dash); c.lineWidth = t / k; c.strokeStyle = colour(r); c.stroke(r.path);
     }
   }
   const place = l => {
@@ -194,10 +198,11 @@ window.FerryMap = (() => {
   }
   const size = p => clamp(3.1 + Math.log2(v.k / 40) * .8 + Math.min(p.deg, 14) * .2, 3, 9.5);
   function labels() {
+    const free = !st.company && st.types.size === 4;
     const k = v.k, need = k > 330 ? 0 : k > 190 ? 1 : k > 120 ? 2 : k > 75 ? 4 : 6, boxes = [], list = [];
     for (const p of ports) {
-      const main = p.id === st.focus || p.id === st.hotPort, in2 = ends.has(p.id); p.main = main; p.ts = main ? 1.75 : in2 && dimAll ? 1.3 : 1; p.ta = main || in2 ? 1 : !has.has(p.id) ? .12 : dimAll ? .4 : 1; p.want = null;
-      p.pr = main ? 1e4 : in2 && (dimAll || st.hotRoute != null) ? 1e3 + p.deg : p.ta < .5 ? -1 : p.deg;
+      const main = p.id === st.focus || p.id === st.hotPort, in2 = ends.has(p.id); p.main = main; p.ts = main ? 1.75 : in2 && dimAll ? 1.3 : 1; p.shy = !main && !in2 && k < p.z * (p.shy ? 1 : .92); p.ta = main || in2 ? 1 : p.shy ? 0 : !p.deg ? (free && !dimAll ? .9 : .12) : !has.has(p.id) ? .12 : dimAll ? .4 : 1; p.want = null;
+      p.pr = main ? 1e4 : in2 && (dimAll || st.hotRoute != null) ? 1e3 + p.deg : p.ta < .5 ? -1 : p.deg + (k > p.z * 5 ? 5 : 0);
       const X = sx(p.x), Y = sy(p.y); if (p.pr >= 0 && inside(X, Y, 60)) list.push({ p, X, Y, R: size(p) * p.ts });
     }
     list.sort((a, b) => b.p.pr - a.p.pr || (b.p.la > .5) - (a.p.la > .5));
@@ -242,7 +247,7 @@ window.FerryMap = (() => {
     /* ships */
     const sw = clamp(20 + Math.log2(k / 40) * 7, 20, 52);
     for (const r of routes) {
-      const px = r.total * k, show = r.vis && (!act || r.strong) && px >= (r.strong ? 34 : 70) && (r.strong || k >= 85 || r.i % 3 === 0);
+      const px = r.total * k, show = r.vis && (!act || r.strong) && px >= (r.strong ? 34 : 70) && (r.strong || !(P[r.r.a].z > k && P[r.r.b].z > k) && (k >= 85 || !r.chk && r.i % 3 === 0));
       r.sa = lerp(r.sa, show ? 1 : 0, ease); if (r.sa < .02 || !seen(r, { x0: b.x0 - m, x1: b.x1 + m, y0: b.y0 - m, y1: b.y1 + m })) continue;
       const span = clamp(r.total * 6, 7, 60), tt = move ? (T / span + r.phase * 2) % 2 : .5 + (r.phase - .5) * .4, back = tt > 1, u = clamp(back ? 2 - tt : tt, .03, .97);
       const [wx, wy, dx] = at(r, u), X = sx(wx), Y = sy(wy); if (!inside(X, Y, 60)) continue;
@@ -254,9 +259,9 @@ window.FerryMap = (() => {
     /* pins, then their labels */
     for (const p of ports) {
       p.s = lerp(p.s, p.ts, ez); p.a = lerp(p.a, p.ta, ease); p.la = lerp(p.la, p.want ? 1 : 0, ease); if (p.want) { p.ox = lerp(p.ox, p.want[0], ez); p.oy = lerp(p.oy, p.want[1], ez); }
-      const X = p.X = sx(p.x), Y = p.Y = sy(p.y); if (!(p.in = inside(X, Y, 60))) continue; const R = size(p) * p.s, d = R * 2.5 + 4;
+      const X = p.X = sx(p.x), Y = p.Y = sy(p.y); if (!(p.in = p.a > .02 && inside(X, Y, 60))) continue; const R = size(p) * p.s, d = R * 2.5 + 4;
       if (p.main && move) { const q = (T * .8) % 1; c.globalAlpha = (1 - q) * .55; c.strokeStyle = '#ff5d4a'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, R + q * 22, 0, TAU); c.stroke(); }
-      c.globalAlpha = p.a; draw(c, p.main ? 'pinHot' : 'pin', X, Y + d / 2, d);
+      c.globalAlpha = p.a; draw(c, p.main ? 'pinHot' : p.deg ? 'pin' : 'pinOff', X, Y + d / 2, d);
     }
     for (const pass of [0, 1]) for (const p of ports) if (p.in && p.lab && p.la > .02 && !!p.main === !!pass) { c.globalAlpha = p.la; c.drawImage(p.lab.cv, Math.round((p.X + p.ox - 1) * dpr) / dpr, Math.round((p.Y + p.oy - 1) * dpr) / dpr, p.lab.W, p.lab.H); }
 
@@ -267,7 +272,7 @@ window.FerryMap = (() => {
   }
 
   /* ---- view ---- */
-  const bound = () => { v.x = clamp(v.x, 114.5, 129.5); v.y = clamp(v.y, my(20), my(3)); };
+  const bound = () => { v.x = clamp(v.x, 114.5, 129.5); v.y = clamp(v.y, my(22), my(3)); };
   function step(dt) {
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.d); const u = 1 - fly.t, e = 1 - u * u * u * u * (1 + 4 * fly.t);
@@ -298,13 +303,13 @@ window.FerryMap = (() => {
     return { k, x: (x0 + x1) / 2 - (p.l - p.r) / 2 / k, y: (y0 + y1) / 2 - (p.t - p.b) / 2 / k };
   };
   const go = (b, now) => { zoomTo = null; vel.x = vel.y = 0; if (now || still.matches) { Object.assign(v, b); fly = null; } else { const d = Math.hypot(b.x - v.x, b.y - v.y) * Math.min(b.k, v.k) / 900 + Math.abs(Math.log(b.k / v.k)) * .35; if (d < .002) return; fly = { a: { ...v }, b, t: 0, d: clamp(.6 + d * .4, .65, 1.5) }; } };
-  const HOME = [[118.7, my(14.9)], [126.4, my(5.9)]];
+  const HOME = [[117.4, my(20.8)], [126.5, my(4.9)]];
   function resize() {
     W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); if (d !== dpr) { dpr = d; text = {}; key = ''; }
     MW = Math.ceil(W * 1.45 / 2) * 2; MH = Math.ceil(H * 1.45 / 2) * 2; res = Math.min(dpr, Math.sqrt(15e6 / (MW * MH))); job = null;
     live.width = W * dpr; live.height = H * dpr;
     for (const l of [base, spare, net]) { l.cv.width = MW * res; l.cv.height = MH * res; l.cv.style.width = MW + 'px'; l.cv.style.height = MH + 'px'; l.dirty = true; l.s = ''; }
-    mini.width = MW / 10; mini.height = MH / 10; tiny.width = MW / 34; tiny.height = MH / 34; MINK = Math.min(W / 13, H / 13) * .8; placedAt = 0;
+    mini.width = MW / 10; mini.height = MH / 10; tiny.width = MW / 34; tiny.height = MH / 34; MINK = Math.min(W / 13, H / 13) * .58; placedAt = 0;
   }
   addEventListener('resize', resize); resize();
 

@@ -9,4 +9,12 @@ An interactive map of ferry routes between Philippine ports, with companies, sea
 - 航线、票价和来源都在 `data.js`。Routes, fares and their sources are in `data.js`.
 - 增加码头或航线后，用 `tools/build_geo.py` 重新生成 `geo.js`。After adding ports or routes, regenerate `geo.js` with `tools/build_geo.py`.
 
-海岸线 Coastline: Natural Earth (public domain).
+## 覆盖范围 Coverage
+
+242 个码头、246 条航线。主要依据菲律宾海事局（MARINA）的航线表、各船公司和 OpenStreetMap，不等于全国每一个民用码头。标“班次和船型未核实”的航线只有开放地图一个来源；灰色码头没有查到定期客船；停航的航线、按船包价的跳岛游和过河小渡口没有逐一收录。
+
+242 ports and 246 routes, based mainly on the maritime authority's (MARINA) route tables, operators and OpenStreetMap. This is not every civilian pier in the country. Routes tagged "Not verified" rest on open map data alone, and grey ports have no scheduled passenger boat that could be found. Suspended lines, chartered island tours and small river crossings are not all listed.
+
+海岸线 Coastline: Natural Earth (public domain); a few missing islets are drawn by hand.
+
+部分航线和码头位置 Some routes and port positions: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. 由此整理的数据同样按 ODbL 提供。Data derived from it is offered under ODbL as well.
