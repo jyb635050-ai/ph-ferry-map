@@ -89,7 +89,7 @@ window.FerryMap = (() => {
   trees.sort((a, b) => a.y - b.y);
   const props = [['volcano', 123.685, 13.257, .62], ['volcano', 121.0, 14.01, .34], ['mountain', 120.95, 16.7, .9], ['mountain', 121.7, 17.4, .8], ['mountain', 121.05, 13.0, .5], ['hills', 124.17, 9.79, .42], ['volcano', 123.13, 10.41, .46], ['mountain', 125.27, 7.0, .7], ['mountain', 124.6, 7.9, .7], ['volcano', 124.72, 9.17, .13], ['karst', 119.45, 11.08, .26], ['karst', 120.2, 12.1, .2], ['palm', 121.925, 11.968, .05], ['jeepney', 121.12, 14.72, .42], ['mountain', 122.3, 11.2, .5], ['mountain', 118.6, 9.75, .3], ['mountain', 125.0, 11.7, .5], ['palm', 123.6, 9.19, .09], ['palm', 126.05, 9.87, .1], ['palm', 122.55, 12.41, .13]];
   const swim = [['whale', 123.62, 9.3, .34], ['turtle', 123.05, 8.95, .22], ['surf', 126.42, 9.75, .16], ['whale', 119.6, 8.2, .6], ['turtle', 120.65, 11.4, .28], ['whale', 124.75, 14.6, .55]];
-  const clouds = Array.from({ length: 7 }, (_, i) => ({ x: 116 + i * 1.9, y: my(6 + (i * 5.3) % 12), s: 1 + (i % 3) * .35, v: .018 + (i % 4) * .006 }));
+  const clouds = Array.from({ length: 4 }, (_, i) => ({ x: 116 + i * 3.25, y: my(6 + (i * 5.3) % 12), s: 1 + (i % 3) * .35, v: .018 + (i % 4) * .006 }));
   const isles = [['巴丹群岛', 'Batanes', 122.25, 20.6, 40], ['巴布延群岛', 'Babuyan Islands', 122.2, 19.2, 40], ['波利略岛', 'Polillo', 121.93, 14.83, 150], ['巴西兰岛', 'Basilan', 122.0, 6.55, 130], ['塔威塔威', 'Tawi-Tawi', 120.0, 5.2, 90], ['霍洛岛', 'Jolo', 121.15, 5.95, 130], ['吕宋岛', 'Luzon', 121.3, 15.7, 20], ['棉兰老岛', 'Mindanao', 125.1, 7.6, 20], ['巴拉望岛', 'Palawan', 118.55, 9.55, 30], ['民都洛岛', 'Mindoro', 121.1, 12.85, 45], ['班乃岛', 'Panay', 122.5, 11.15, 45], ['内格罗斯岛', 'Negros', 122.9, 10.1, 75], ['宿务岛', 'Cebu', 123.72, 10.62, 160], ['薄荷岛', 'Bohol', 124.17, 9.76, 130], ['莱特岛', 'Leyte', 124.82, 10.92, 120], ['萨马岛', 'Samar', 125.05, 11.9, 45], ['马斯巴特岛', 'Masbate', 123.6, 12.2, 130], ['马林杜克岛', 'Marinduque', 121.97, 13.38, 110], ['锡布延岛', 'Sibuyan', 122.57, 12.4, 160], ['塔布拉斯岛', 'Tablas', 122.06, 12.4, 160], ['卡坦端内斯岛', 'Catanduanes', 124.24, 13.8, 95], ['锡亚高岛', 'Siargao', 126.06, 9.89, 150], ['锡基霍尔岛', 'Siquijor', 123.58, 9.185, 220], ['甘米银岛', 'Camiguin', 124.73, 9.165, 260], ['吉马拉斯岛', 'Guimaras', 122.62, 10.57, 170], ['布桑加岛', 'Busuanga', 120.08, 12.13, 150], ['迪纳加特群岛', 'Dinagat', 125.6, 10.17, 130], ['长滩岛', 'Boracay', 121.927, 11.975, 700], ['班塔延岛', 'Bantayan', 123.75, 11.2, 300], ['巴西兰岛', 'Basilan', 122.03, 6.57, 130], ['卡莫特斯群岛', 'Camotes', 124.37, 10.68, 260], ['霍洛岛', 'Jolo', 121.15, 5.97, 170]].map(i => ({ zh: i[0], en: i[1], x: i[2], y: my(i[3]), k: i[4] }));
   isles.push({ zh: '马来西亚 · 沙巴', en: 'Sabah, Malaysia', x: 117.4, y: my(5.55), k: 40, dim: 1 });
   const seas = [['苏禄海', 'Sulu Sea', 119.9, 8.7], ['菲律宾海', 'Philippine Sea', 126.2, 13.5], ['米沙鄢海', 'Visayan Sea', 123.5, 11.45], ['保和海', 'Bohol Sea', 124.1, 8.95], ['南海', 'South China Sea', 118.6, 13.6], ['西里伯斯海', 'Celebes Sea', 123.2, 5.3]].map(i => ({ zh: i[0], en: i[1], x: i[2], y: my(i[3]) }));
@@ -133,11 +133,10 @@ window.FerryMap = (() => {
   const thin = () => clamp(1.7 + Math.log2(v.k / 45) * .55, 1.6, 4);
   const seen = (r, b) => r.box[2] > b.x0 && r.box[0] < b.x1 && r.box[3] > b.y0 && r.box[1] < b.y1;
   function drawNet() {
-    const b = begin(net), c = net.c, k = v.k, t = thin(), dash = [7 / k, 6 / k], dots = [1 / k, 6 / k]; world(c, MW, MH, net, res);
+    const b = begin(net), c = net.c, k = v.k, t = thin(), dots = [1 / k, 6 / k]; world(c, MW, MH, net, res);
     for (const r of routes) {
       if (!visible(r) || !seen(r, b) || P[r.r.a].z > k && P[r.r.b].z > k) continue;
-      c.globalAlpha = r.chk ? .55 : .8; c.setLineDash([]); c.lineWidth = (t + 3.4) / k; c.strokeStyle = 'rgba(255,255,255,.88)'; c.stroke(r.path);
-      c.setLineDash(r.chk ? dots : dash); c.lineWidth = t / k; c.strokeStyle = colour(r); c.stroke(r.path);
+      c.globalAlpha = r.chk ? .4 : .5; c.setLineDash(r.chk ? dots : []); c.lineWidth = t * .8 / k; c.strokeStyle = colour(r); c.stroke(r.path);
     }
   }
   const place = l => {
@@ -181,21 +180,29 @@ window.FerryMap = (() => {
   document.fonts?.addEventListener?.('loadingdone', () => { text = {}; key = ''; });
 
   /* ---- what is highlighted: worked out only when it changes ---- */
-  let key = '', act = null, ends = new Set(), has = new Set(), dimAll = false, netKey = '', placedAt = 0;
+  let key = '', act = null, calm = true, hover = null, hoverT = 0, ends = new Set(), has = new Set(), dimAll = false, netKey = '', placedAt = 0;
   function state(ms, moving) {
     const nk = [...st.types].join() + st.company; if (nk !== netKey) { netKey = nk; net.dirty = true; }
-    const k = nk + '|' + st.hotRoute + '|' + st.hotPort + '|' + st.focus + '|' + st.lang + '|' + st.land + '|' + (st.active ? [...st.active] : '');
+    if (hover !== st.hotPort) { hover = st.hotPort; hoverT = ms; } const hp = hover && ms - hoverT > 160 ? hover : null; /* passing over a port must not flash the map */
+    const k = nk + '|' + hp + '|' + st.hotRoute + '|' + st.hotPort + '|' + st.focus + '|' + st.lang + '|' + st.land + '|' + (st.active ? [...st.active] : '');
     if (k !== key) {
       key = k; placedAt = 0;
-      act = st.active || (st.hotPort ? new Set(routes.filter(r => r.r.a === st.hotPort || r.r.b === st.hotPort).map(r => r.i)) : null); dimAll = !!(act || st.land.length);
+      act = st.active || (hp ? new Set(routes.filter(r => r.r.a === hp || r.r.b === hp).map(r => r.i)) : null); dimAll = !!(act || st.land.length);
       ends = new Set(); if (act) for (const i of act) { ends.add(routes[i].r.a); ends.add(routes[i].r.b); }
       for (const l of st.land) l.split('-').forEach(p => ends.add(p));
       if (st.hotRoute != null) { ends.add(routes[st.hotRoute].r.a); ends.add(routes[st.hotRoute].r.b); }
       has = new Set(); for (const r of routes) { r.vis = visible(r); r.strong = r.vis && (st.hotRoute === r.i || !!(act && act.has(r.i))); if (r.vis) { has.add(r.r.a); has.add(r.r.b); } }
-      net.cv.style.opacity = act ? .13 : st.hotRoute != null ? .5 : 1;
+      net.cv.style.opacity = st.active ? .16 : act ? .4 : 1; calm = !act || act.size > 5;
     }
-    if (!placedAt || ms - placedAt > (moving ? 110 : 1e9) || (!moving && placedAt < movedAt)) { placedAt = ms; labels(); }
+    if (!placedAt || ms - placedAt > (moving ? 110 : 1e9) || (!moving && placedAt < movedAt)) { placedAt = ms; labels(); sail(); }
   }
+  /* Only what is being looked at moves: the route under the pointer, or a chosen route or trip. A busy port stays still.
+     With nothing chosen, a few ships far apart keep the sea alive */
+  const sail = () => {
+    const room = act || st.hotRoute != null ? 0 : W > 760 ? 4 : 2, far = W > 760 ? 300 : 170, spots = [], l = st.pad.l, R = W - st.pad.r, B = H - st.pad.b;
+    const fits = r => { if (spots.length >= room || !r.vis || r.chk || r.total * v.k < 110) return false; const [x, y] = at(r, .5), X = sx(x), Y = sy(y); if (X < l + 30 || X > R - 30 || Y < 60 || Y > B - 30 || spots.some(p => Math.hypot(p[0] - X, p[1] - Y) < far)) return false; spots.push([X, Y]); return true; };
+    const was = routes.filter(r => r.sail), now = new Set([...was, ...routes].filter(r => !r.seenBy && (r.seenBy = 1) && fits(r))); for (const r of routes) { r.seenBy = 0; r.sail = now.has(r); }
+  };
   const size = p => clamp(3.1 + Math.log2(v.k / 40) * .8 + Math.min(p.deg, 14) * .2, 3, 9.5);
   function labels() {
     const free = !st.company && st.types.size === 4;
@@ -224,9 +231,9 @@ window.FerryMap = (() => {
     const c = L, k = v.k, z = clamp(Math.log2(k / 45), 0, 5), move = !still.matches, ease = move ? 1 - Math.exp(-dt * 12) : 1, ez = move ? 1 - Math.exp(-dt * 16) : 1;
     const b = { x0: v.x - W / 2 / k, x1: v.x + W / 2 / k, y0: v.y - H / 2 / k, y1: v.y + H / 2 / k }, m = 60 / k;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round';
-    const dens = clamp(k / 130, .22, 1);
-    for (const w of waves) if (w.r < dens && w.x > b.x0 - m && w.x < b.x1 + m && w.y > b.y0 - m && w.y < b.y1 + m) draw(c, 'wavelet', sx(w.x) + (move ? Math.sin(T * .7 + w.p) * 5 : 0), sy(w.y) + 3, 24);
-    for (const [n, x, y, s] of swim) { const w = clamp(s * k, 0, 92), X = sx(x), Y = sy(y) + (move ? Math.sin(T * 1.3 + x) * 3 : 0); if (w > 15 && inside(X, Y, 90)) draw(c, n, X, Y, w, false, move ? Math.sin(T * 1.1 + x) * .06 : 0); }
+    const dens = clamp(k / 300, .1, .45);
+    for (const w of waves) if (w.r < dens && w.x > b.x0 - m && w.x < b.x1 + m && w.y > b.y0 - m && w.y < b.y1 + m) draw(c, 'wavelet', sx(w.x), sy(w.y) + 3, 24);
+    for (const [n, x, y, s] of swim) { const w = clamp(s * k, 0, 92), X = sx(x), Y = sy(y); if (w > 15 && inside(X, Y, 90)) draw(c, n, X, Y, w); }
     const quiet = act ? .45 : 1;
     for (const s of seas) { const a = clamp((k - 40) / 25, 0, 1) * clamp((420 - k) / 160, 0, 1) * quiet, X = sx(s.x), Y = sy(s.y); if (a && inside(X, Y, 100)) { c.globalAlpha = a * .62; wordAt(c, word(s[st.lang], 25, 500, '#0d6289'), X, Y, (15 + z * 2) / 25); } }
     for (const s of isles) { const a = clamp((k - s.k) / (s.k * .25), 0, 1), X = sx(s.x), Y = sy(s.y); if (a && inside(X, Y, 120)) { c.globalAlpha = a * .9 * quiet; wordAt(c, word(s[st.lang], 26, 600, s.dim ? '#52665a' : '#23613a', s.dim ? 'rgba(195,210,196,.9)' : 'rgba(178,228,156,.9)'), X, Y, clamp(12 + (k / s.k) * 1.6, 13, 26) / 26); } }
@@ -235,23 +242,26 @@ window.FerryMap = (() => {
     world(c, W, H); c.globalAlpha = 1;
     for (const id of st.land) { const l = landLinks[id]; if (!l) continue; const a = P[l[0]], q = P[l[1]]; c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo((a.x + q.x) / 2 - (q.y - a.y) * .12, (a.y + q.y) / 2 + (q.x - a.x) * .12, q.x, q.y); c.setLineDash([]); c.lineWidth = 8 / k; c.strokeStyle = 'rgba(255,255,255,.95)'; c.stroke(); c.lineWidth = 4 / k; c.strokeStyle = COL.land; c.setLineDash([9 / k, 8 / k]); c.stroke(); }
     const t = thin();
-    for (const r of routes) {
-      r.h = lerp(r.h, r.strong ? (st.hotRoute === r.i ? 1.35 : 1) : 0, ease); if (r.h < .02) { r.h = 0; continue; } if (!seen(r, b)) continue;
+    /* reading one route: it is drawn last, and its neighbours step back */
+    const hot = routes[st.hotRoute ?? -1], order = hot ? [...routes.filter(r => r !== hot), hot] : routes;
+    for (const r of order) {
+      r.h = lerp(r.h, r.strong ? (hot === r ? 1.35 : hot ? .2 : 1) : 0, ease); if (r.h < .02) { r.h = 0; continue; } if (!seen(r, b)) continue;
       const w = t * (1 + r.h * .6); c.globalAlpha = Math.min(1, r.h);
       c.setLineDash([]); c.lineWidth = (w + 3.4) / k; c.strokeStyle = 'rgba(255,255,255,.88)'; c.stroke(r.path);
       c.lineWidth = w / k; c.strokeStyle = colour(r); c.stroke(r.path);
-      c.setLineDash([2 / k, 15 / k]); c.lineDashOffset = move ? -(T * 26 % 17) / k : 0; c.lineWidth = w * .62 / k; c.strokeStyle = '#fff'; c.stroke(r.path);
+      if (calm && st.hotRoute !== r.i) continue;
+      c.setLineDash([2 / k, 15 / k]); c.lineDashOffset = move ? -(T * 14 % 17) / k : 0; c.lineWidth = w * .62 / k; c.strokeStyle = '#fff'; c.stroke(r.path);
     }
     c.setLineDash([]); c.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     /* ships */
     const sw = clamp(20 + Math.log2(k / 40) * 7, 20, 52);
     for (const r of routes) {
-      const px = r.total * k, show = r.vis && (!act || r.strong) && px >= (r.strong ? 34 : 70) && (r.strong || !(P[r.r.a].z > k && P[r.r.b].z > k) && (k >= 85 || !r.chk && r.i % 3 === 0));
+      const px = r.total * k, show = r.vis && (r.sail && px >= 70 || r.strong && px >= 34 && (st.hotRoute === r.i || !calm && st.hotRoute == null));
       r.sa = lerp(r.sa, show ? 1 : 0, ease); if (r.sa < .02 || !seen(r, { x0: b.x0 - m, x1: b.x1 + m, y0: b.y0 - m, y1: b.y1 + m })) continue;
-      const span = clamp(r.total * 6, 7, 60), tt = move ? (T / span + r.phase * 2) % 2 : .5 + (r.phase - .5) * .4, back = tt > 1, u = clamp(back ? 2 - tt : tt, .03, .97);
+      const span = clamp(r.total * 12, 16, 110), tt = move ? (T / span + r.phase * 2) % 2 : .5 + (r.phase - .5) * .4, back = tt > 1, u = clamp(back ? 2 - tt : tt, .03, .97);
       const [wx, wy, dx] = at(r, u), X = sx(wx), Y = sy(wy); if (!inside(X, Y, 60)) continue;
-      const w = Math.min(sw * (1 + Math.min(1, r.h) * .25), px * .6), left = (back ? -dx : dx) < 0, bob = move ? Math.sin(T * 2.4 + r.i) : 0;
+      const w = Math.min(sw * (1 + Math.min(1, r.h) * .25), px * .6), left = (back ? -dx : dx) < 0, bob = move ? Math.sin(T * 1.5 + r.i) * .7 : 0;
       c.globalAlpha = r.sa * clamp(Math.min(u, 1 - u) * 14, .25, 1);
       draw(c, 'wake', X + (left ? 1 : -1) * w * .1, Y + w * .24, w * 1.1); draw(c, mainType(r), X, Y + w * .16 + bob, w, left, bob * .035);
     }
@@ -269,7 +279,7 @@ window.FerryMap = (() => {
     if (st.me) { const X = sx(st.me.lng), Y = sy(my(st.me.lat)); if (inside(X, Y, 60)) { const q = move ? (T * .6) % 1 : .5, dot = (r, f, a) => { c.globalAlpha = a; c.fillStyle = f; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); }; dot(10 + q * 20, '#1673d1', (1 - q) * .35); dot(10, '#fff', 1); dot(6.500, '#1673d1', 1); } }
 
     /* clouds, only when zoomed out */
-    const ca = clamp((150 - k) / 70, 0, 1) * (act ? .35 : .85);
+    const ca = clamp((150 - k) / 70, 0, 1) * (act ? 0 : .7);
     if (ca) for (const q of clouds) { const X = sx(116 + (q.x - 116 + (move ? T * q.v : 0)) % 13), Y = sy(q.y), w = q.s * k * 1.15; if (!inside(X, Y, w)) continue; c.globalAlpha = ca * .22; draw(c, 'shade', X + w * .1, Y + w * .37, w * .76); c.globalAlpha = ca; draw(c, 'cloud', X, Y, w); }
     c.globalAlpha = 1;
   }

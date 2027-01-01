@@ -1,6 +1,6 @@
 /* Keeps a complete copy of the site so it opens without a connection.
    Run tools/stamp.py before publishing: it changes V whenever a file changed. */
-const V = '25c5ba65d9', NAME = 'ph-ferry-' + V;
+const V = '22f735a4a2', NAME = 'ph-ferry-' + V;
 const FILES = ['index.html', 'data.js', 'geo.js', 'sprites.js', 'map.js', 'app.js', 'fonts/fredoka.woff2', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const at = f => new URL(f, registration.scope).href;
 
